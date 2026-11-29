@@ -1,0 +1,5 @@
+TIMESTAMP = 1795901928
+SHA256 (go/www_tusd/tus-tusd-v2.10.4_GH0/go.mod) = a72c81e379db7e24adfab7c951181ef9095c75522c99874ad8d033dae43dd624
+SIZE (go/www_tusd/tus-tusd-v2.10.4_GH0/go.mod) = 6334
+SHA256 (go/www_tusd/tus-tusd-v2.10.4_GH0/tus-tusd-v2.10.4_GH0.tar.gz) = 1cddd82d3e27c282f8d85de138a5adc52b8c0c47f4412a8c9700e07dfdf1eb2c
+SIZE (go/www_tusd/tus-tusd-v2.10.4_GH0/tus-tusd-v2.10.4_GH0.tar.gz) = 272776

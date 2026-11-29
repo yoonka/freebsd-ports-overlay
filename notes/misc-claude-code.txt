@@ -225,6 +225,16 @@ Changes relative to 275119
   The runner and plugin eval still start their copies of claude from
   process.execPath. The embedded Bun is still 1.4.4 (6634fc3b5).
 
+- Updated to 2.1.332: one new Bun API, Bun.shrink (the idle memory
+  reclaim calls it), which stock Bun 1.4.5 has; the bundle no longer
+  references Bun.ant.stringifyToBytes or stringifyToBytesFallbacks
+  (check-bun-api.js: 55 APIs, all there). Their known-absent entries
+  are now unused; drop them if the next release does not use them
+  again. pkg-plist and the clawgod pin unchanged. The runner and plugin
+  eval still start their copies of claude from process.execPath. The
+  embedded Bun is now 1.4.6 (358d8293c), a version upstream has not
+  released yet.
+
 
 Fixes that also apply to 275119
 -------------------------------
@@ -280,13 +290,16 @@ vm sandbox self-test, context creation and context-global check, run
 on stock Bun without isVmContextGlobal; 2.1.323 and 2.1.325 on Bun
 1.4.4, and 2.1.330 on Bun 1.4.5 (plus the rm guard's stand-ins, see
 above): testport and the TUI, in poudriere's jail left running by
-testport -I. Without network the first start stops at "Unable to
-connect to Anthropic services" before the theme picker, so run it where
-DNS works):
+testport -I; 2.1.332 on Bun 1.4.5: testport and the TUI, from the
+package extracted into a temporary directory (see "Smoke test" in
+notes/misc-claude-code-updates.txt), and Bun.shrink called on Bun
+1.4.5. Without network the first start stops at "Unable to connect to
+Anthropic services" before the theme picker, so run it where DNS
+works):
 
 - poudriere testport passes: stage-qa, check-plist, install and
-  deinstall (licence checks not run: the build set has
-  DISABLE_LICENSES);
+  deinstall (since 2.1.332 with the licence checks; until 2.1.330 the
+  build set had DISABLE_LICENSES);
 - the TUI starts (welcome screen, theme picker, highlighted diff);
 - bundled skill prompts and reference files load as text, the .mjs
   templates are not executed;
@@ -338,9 +351,9 @@ Open issues and not tested
 - Claude in Chrome cannot work outside Anthropic's executable: it starts
   `<execPath> --claude-in-chrome-mcp` without the path to cli, which
   both bun and node reject.
-- Version skew: the bundle is built against Anthropic's Bun (1.4.4 plus
-  private APIs, as embedded in 2.1.330) and runs here on upstream 1.4.5,
-  one release ahead of it. check-bun-api.js
+- Version skew: the bundle is built against Anthropic's Bun (1.4.6 plus
+  private APIs, as embedded in 2.1.332) and runs here on upstream 1.4.5,
+  the latest release, one behind it. check-bun-api.js
   catches missing APIs, not behavioural differences. clawgod's
   CellSegmenter tracks a reverse-engineered contract; if the renderer
   goes blank after an update, check for a newer clawgod commit.

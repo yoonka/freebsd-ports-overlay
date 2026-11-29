@@ -104,13 +104,16 @@ place and the other two removed it refuses to start ("The bundled Orca
 runtime target is missing"). Without any of them it runs "unpackaged"
 on the system node, orcad's own path (orcad-bundled-runtime.ts).
 
-do-build, do-install, the helpers (built from upstream's C sources, with
-journal-file-lock's FreeBSD patch), ripgrep (a symlink to textproc/ripgrep's
-rg) and the ps check are as in devel/orca-ide. post-install lists only the
+do-build (with ${LOCALBASE}/include in CPPFLAGS for node-pty's uv.h),
+do-install, the helpers (built from upstream's C sources, with
+journal-file-lock's and provider-exec's FreeBSD patches), ripgrep (a
+symlink to textproc/ripgrep's rg) and the ps check are as in
+devel/orca-ide. post-install lists only the
 mobile web bundle's hashed assets and catalogs; there is no web client.
 
-files/orca-ide.in, files/freebsd-compat.cjs, files/check-ps-calls.cjs and
-files/extra-patch-native_journal-file-lock_main.c are identical to
+files/orca-ide.in, files/freebsd-compat.cjs, files/check-ps-calls.cjs,
+files/extra-patch-native_journal-file-lock_main.c and
+files/extra-patch-native_provider-exec_provider-exec.c are identical to
 devel/orca-ide's. The launcher passes --web-client-root
 only when web/web-index.html is installed, and gets the rc script's name
 from SUB_LIST. files/orca_server.in is devel/orca-ide's orca_ide.in with
@@ -137,8 +140,8 @@ How to update
 2. makesum. Check distinfo's SHA256 for node-pty@<version>.patch and for
    orca-server-linux-x64.tar.gz against the printed values.
 3. testport. It stops at the first assumption that no longer holds:
-   post-extract's checks, the node-pty patch or journal-file-lock's
-   FreeBSD patch, the addon and helper builds, check-ps-calls.cjs, and
+   post-extract's checks, the node-pty patch or the helpers' FreeBSD
+   patches, the addon and helper builds, check-ps-calls.cjs, and
    check-plist.
 4. Smoke test in a jail: "PTY self-test passed" in the readiness lines,
    `service orca_server pair` prints the pairing link, and closing a
@@ -150,6 +153,49 @@ shared files stay in step.
 
 Tested
 ------
+
+With 1.4.281, on FreeBSD 15.1 amd64 with www/node24 24.22.3:
+
+- Only the server tarball changed: node-pty 1.1.0 and its patch,
+  @parcel/watcher 2.5.6, node-addon-api 7.1.1 and the helpers' sources
+  in native/ are the same as in 1.4.280. The tarball's and the patch's
+  SHA-256 match those find-new-version printed.
+- poudriere testport: build, stage-qa and check-plist clean.
+  check-ps-calls.cjs: 62 ps column lists, all rewritten. pkg-plist
+  unchanged.
+- In the testport jail (poudriere testport -I, which shares the host's
+  network), from the package and its run dependencies, orcad bound to
+  127.0.0.1:
+  - service start: daemon(8) as root, orcad and its terminal daemon as
+    orca; "Orca server ready" and "Terminal daemon: live -- PTY
+    self-test passed (pty-spawn: healthy)".
+  - `service orca_server pair` prints the pairing link.
+  - CLI: `status` (runtime ready, connected), `repo add`, `terminal
+    create` with a command that starts a background job, `terminal
+    read` (the shell's output came back), and `terminal close`, which
+    killed the job.
+  - `service orca_server stop` left no orcad, node or daemon(8) behind;
+    the log has no errors.
+
+With 1.4.280, on FreeBSD 15.1 amd64 with www/node24 24.22.3:
+
+- poudriere testport: build, stage-qa and check-plist clean;
+  package, install and deinstall pass. check-ps-calls.cjs: 62 ps
+  column lists, all rewritten. pkg-plist unchanged. The build needs
+  the CPPFLAGS and the provider-exec patch described above, as
+  devel/orca-ide does.
+- In a throwaway vnet jail without internet access (a clone of the 15.1
+  build jail), from the package and its run dependencies, orcad bound to
+  127.0.0.1:
+  - service start: daemon(8) as root, orcad and its terminal daemon as
+    orca; "Orca server ready" and "Terminal daemon: live -- PTY
+    self-test passed (pty-spawn: healthy)". Without internet access the
+    log also shows "[agent-state-rules] download failed: fetch failed".
+  - `service orca_server pair` prints the pairing link.
+  - CLI: `status`, `repo add`, `terminal create` with a command that
+    starts a background job, `terminal read` and `terminal close`, which
+    killed the job.
+  - `service orca_server stop` left no orcad behind.
 
 With 1.4.268, on FreeBSD 15.1 amd64 with www/node24 24.22.1:
 

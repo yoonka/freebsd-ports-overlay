@@ -1,6 +1,5 @@
 PORTNAME=	orca-ide
-DISTVERSION=	1.4.268
-PORTREVISION=	1
+DISTVERSION=	1.4.281
 CATEGORIES=	devel
 MASTER_SITES=	https://github.com/stablyai/orca/releases/download/v${DISTVERSION}/:deb \
 		https://registry.npmjs.org/node-pty/-/:pty \
@@ -65,6 +64,10 @@ APPSRC=		${WRKDIR}/app
 APPDIR=		${PREFIX}/lib/${PORTNAME}
 NODE_GYP=	${LOCALBASE}/lib/node_modules/npm/node_modules/node-gyp/bin/node-gyp.js
 NODE_ARCH=	${ARCH:S/amd64/x64/:S/aarch64/arm64/}
+# node-pty includes uv.h since 1.4.280. www/node24 uses the system libuv,
+# whose headers are in ${LOCALBASE}/include, which node-gyp adds only on
+# OpenBSD; gyp's Makefiles take CPPFLAGS from the environment.
+CPPFLAGS+=	-I${LOCALBASE}/include
 
 USERS=		orca
 GROUPS=		orca
@@ -93,6 +96,8 @@ find-new-version:
 post-patch:
 	cd ${WRKDIR} && ${PATCH} --forward --quiet -E -p0 \
 		< ${FILESDIR}/extra-patch-native_journal-file-lock_main.c
+	cd ${WRKDIR} && ${PATCH} --forward --quiet -E -p0 \
+		< ${FILESDIR}/extra-patch-native_provider-exec_provider-exec.c
 
 do-build:
 	for d in ${WRKSRC} ${WATCHER_WRKSRC}; do \

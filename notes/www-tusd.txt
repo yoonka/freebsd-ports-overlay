@@ -1,0 +1,61 @@
+www/tusd: update to 2.10.4
+==========================
+
+FreeBSD's port is at 2.0.0 (October 2023) and has been rebuilt only for
+Go updates since. 2.10.4 is the current release (2026-11-26). Two
+releases since 2.0.0 fix security advisories in the storage backends
+the port uses by default (-upload-dir: filestore and filelocker):
+
+- GHSA-4jc4-7xx3-gfcv, fixed in 2.10.3: upload IDs taken from the
+  request path were not cleaned of percent-encoded dot segments, so an
+  unauthenticated request could delete, create or truncate .lock and
+  .stop files, and probe .info files, outside the upload directory.
+- 2.10.2 and 2.10.4 add further checks on upload IDs (filestore rejects
+  data in .info files; the cloud stores reject IDs that would overwrite
+  another upload's objects).
+
+Overlay: https://github.com/yoonka/freebsd-ports-overlay (www/tusd)
+
+
+The port
+--------
+
+- USES=go:1.26+,modules with GO_MODULE=github.com/tus/tusd/v2 and
+  GO_MOD_DIST=github, in place of the 70 GH_TUPLE entries and the
+  post-extract symlinks for the google-cloud-go submodules. go.mod says
+  go 1.26.11.
+- CGO_ENABLED=0, as upstream's release builds (scripts/build_funcs.sh).
+  The binary is static.
+- The version, commit and date are stamped through GO_LDFLAGS, as
+  upstream's release builds do; without them `tusd -version` prints
+  "Version: n/a". TUSD_COMMIT and TUSD_DATE are the tag's commit and
+  its date, so the build is reproducible.
+- DOCS: docs/hooks.md moved to docs/_advanced-topics/hooks.md.
+- EXAMPLES: the hook scripts are installed into examples/hooks/. The
+  old port did not create that directory, so each script was installed
+  over a file named "hooks" and only the last one (pre-finish) was
+  left.
+- Unchanged: the rc script, the www user, /var/spool/tusd and the
+  plist.
+- No patches.
+
+
+Tested
+------
+
+With 2.10.4 on FreeBSD 15.1 amd64, lang/go126 1.26.11:
+
+- poudriere testport, in two package sets with different options:
+  build, stage-qa and check-plist clean; package, install and deinstall
+  pass.
+- The staged binary: `tusd -version` prints
+  Version: v2.10.4 / Commit: 773a31ce8c7a14275044713f2022b96cdb7a5be1 /
+  Date: 2026-11-26T22:07:13Z; it is statically linked (no INTERP or
+  DYNAMIC program header). The distfile's header names the same commit.
+- Run on loopback with -upload-dir: an upload created with POST, sent in
+  two PATCH requests with a HEAD in between (Upload-Offset 6), was
+  stored complete. HEAD /files/%2e%2e/outside/name answered 404 and left
+  outside/name.stop in place (GHSA-4jc4-7xx3-gfcv).
+
+Not tested: the rc script, the cloud storage backends, and other
+architectures.

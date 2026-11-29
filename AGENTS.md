@@ -53,6 +53,8 @@ committing.
 | databases/duckport | github.com/yoonka/beamports releases, `duckport/` | cargo; DuckDB from the duckdb crate's bundled source |
 | databases/oxiport | github.com/yoonka/beamports releases, `oxiport/` | cargo with libclang; a patch to the vendored oxigraph crate |
 | databases/tantiport | github.com/yoonka/beamports releases, `tantiport/` | cargo |
+| www/tusd | github.com/tus/tusd releases | Go modules, CGO off; replaces the base tree's port of the same name |
+| multimedia/jellyfin | the base tree's multimedia/jellyfin | temporary copy with one fix, see below; not updated here |
 
 Not ported yet: livekit/rust-sdks (its liblivekit_ffi needs Google's
 libwebrtc, which has no FreeBSD build).
@@ -278,15 +280,16 @@ server and conflict with each other:
 
 `notes/devel-orca-ide.txt` has the details, and
 `notes/devel-orca-server.txt` what differs. `files/orca-ide.in`,
-`files/freebsd-compat.cjs`, `files/check-ps-calls.cjs` and
-`files/extra-patch-native_journal-file-lock_main.c` are identical in both,
-and `orca_server.in` is `orca_ide.in` with the names changed: update both
-ports to the same release together and keep these files in step.
+`files/freebsd-compat.cjs`, `files/check-ps-calls.cjs`,
+`files/extra-patch-native_journal-file-lock_main.c` and
+`files/extra-patch-native_provider-exec_provider-exec.c` are identical in
+both, and `orca_server.in` is `orca_ide.in` with the names changed: update
+both ports to the same release together and keep these files in step.
 
 Since 1.4.259 the server also ships two Linux helpers, orca-provider-exec
 and journal-file-lock. The ports build both from upstream's C sources in
-`native/`, fetched from the release tag; journal-file-lock needs the patch
-above to build on FreeBSD.
+`native/`, fetched from the release tag; each needs one of the patches
+above to build on FreeBSD (provider-exec since 1.4.280).
 
 For each port:
 
@@ -299,7 +302,7 @@ For each port:
    - post-extract: the layout of the .deb or the tarball, the version,
      the node-pty version, or the list of Linux binaries it replaces;
    - the node-pty patch or the addon build;
-   - the journal-file-lock patch or the helper builds;
+   - the helpers' patches or builds;
    - `check-ps-calls.cjs`: a ps(1) call that `freebsd-compat.cjs` does
      not rewrite (FreeBSD's ps reads `-o a=,b=` as one column);
    - check-plist.
@@ -358,6 +361,44 @@ knotify. Their Elixir client, jsonl_port, is not ported.
    CARGO_INSTALL_ARGS that 1.1.0 needed.
 3. Run testport. duckport and oxiport compile DuckDB and RocksDB from
    C++ source and take much longer than tantiport.
+
+### www/tusd
+
+The reference server of the tus resumable upload protocol. FreeBSD has
+this port, but it stayed at 2.0.0 (2023). This copy has the same
+origin, so it replaces the base tree's port in every build that passes
+this overlay. `notes/www-tusd.txt` (written for a Bugzilla update of
+FreeBSD's port) lists what differs. Remove the copy once FreeBSD's port
+has reached the version here.
+
+A plain build reports `Version: n/a`. Like upstream's release builds,
+the port stamps the version, commit and date through `GO_LDFLAGS`, and
+applications that bundle the binary may check them.
+
+1. Bump `DISTVERSION`, and set `TUSD_COMMIT` and `TUSD_DATE` to the
+   tag's commit and its date:
+   `fetch -qo - https://api.github.com/repos/tus/tusd/commits/vX.Y.Z | jq -r '.sha, .commit.committer.date'`.
+   Check the `go` directive in go.mod against `USES=go:`.
+2. Run makesum. The GitHub tarball names its commit in its header
+   (`gzip -dc <distfile> | head -c 1024 | strings | grep comment`); it
+   must be `TUSD_COMMIT`.
+3. Run testport. Check that the files the DOCS and EXAMPLES options
+   install still exist upstream, and that the staged binary's
+   `tusd -version` prints the new version, commit and date.
+
+### multimedia/jellyfin (temporary)
+
+A copy of the base tree's port at 12.4 with the patch from FreeBSD PR
+300750: libunwind-devel moves from `RUN_DEPENDS` (`libunwind-devel>0`)
+to `LIB_DEPENDS` (`libunwind.so.11`). libunwind-devel's version,
+`g20261022`, sorts below `0` (`pkg version -t g20261022 0` prints `<`),
+so the original dependency is never satisfied and every build fails in
+run-depends. Nothing else differs from the base tree's port.
+
+It is not maintained here. When the base tree is updated, check the
+PR: once the fix is committed, delete this copy. If the base tree's
+jellyfin changed but the fix is not in yet, copy the port again and
+apply the PR's patch again.
 
 ## Before handing back
 

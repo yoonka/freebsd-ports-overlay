@@ -65,7 +65,14 @@ Distfiles, all in distinfo, under DIST_SUBDIR orca-ide/<version>:
   patch changes between releases even when node-pty does not: since
   1.4.247 it adds foregroundProcessGroup(), tcgetpgrp(3) on the master,
   which orcad uses to find a terminal's foreground job. It is portable
-  and works on FreeBSD as is.
+  and works on FreeBSD as is. Since 1.4.280 it also adds
+  watchProcessExit(), which tells orcad on the event loop when a
+  terminal's foreground agent exits: a kqueue EVFILT_PROC watch on
+  macOS, a pidfd on Linux, and elsewhere null ("cannot watch"), which
+  orcad accepts and does without, as before 1.4.280. That code includes
+  <uv.h>: www/node24 uses the system libuv, whose headers are in
+  ${LOCALBASE}/include, and node-gyp adds that directory only on
+  OpenBSD, so the ports add it to CPPFLAGS.
 - native/journal-file-lock/main.c and native/provider-exec/provider-exec.c
   from the release tag, the sources of the two helper programs (since
   1.4.259, see "Helpers" below).
@@ -115,12 +122,19 @@ upstream's native/ directory, which do-build compiles with ${CC}:
   FreeBSD it falls back to its own supervisor in node (`node -e`,
   ORCA_PROVIDER_SUPERVISOR_SPEC), as in 1.4.258. So the helper is
   installed where upstream expects it but not used yet (see "Open
-  issues"). The source builds on FreeBSD unchanged: besides Linux and
-  macOS branches it has a generic POSIX one, used here. Like macOS it has
-  no subreaper (Linux uses PR_SET_CHILD_SUBREAPER; FreeBSD's
-  procctl(PROC_REAP_ACQUIRE) would be the equivalent), so init reaps the
-  watcher. The Linux-only --exec-without-inherited-fds mode is not
-  compiled, and orcad only uses it on Linux.
+  issues"). Besides Linux and macOS branches the source has a generic
+  POSIX one, used here. Like macOS it has no subreaper (Linux uses
+  PR_SET_CHILD_SUBREAPER; FreeBSD's procctl(PROC_REAP_ACQUIRE) would be
+  the equivalent), so init reaps the watcher. The Linux-only
+  --exec-without-inherited-fds mode is not compiled, and orcad only uses
+  it on Linux. Since 1.4.280 (796 lines grew to 2195) the watcher also
+  sweeps the CLI's whole process tree, on Linux and macOS only; the
+  generic branch stubs sweep_tree() out but not probe_known_members(),
+  which tree_absent() calls unconditionally, so linking failed.
+  files/extra-patch-native_provider-exec_provider-exec.c adds that stub.
+  Without the sweep no tree member is ever recorded, so it is never
+  reached. The patch is outside WRKSRC, so post-patch applies it from
+  ${WRKDIR}, as below.
 - journal-file-lock (native/journal-file-lock): holds SQLite's lock bytes
   on a database file, without opening it with SQLite, while orcad retires
   a legacy journal database; with "--check" it says whether the file is
@@ -306,6 +320,54 @@ enough; keep the desktop clients on a close version.
 Tested
 ------
 
+With 1.4.281, on FreeBSD 15.1 amd64 with www/node24 24.22.3:
+
+- Only the .deb changed: node-pty 1.1.0 and its patch, @parcel/watcher
+  2.5.6, node-addon-api 7.1.1 and the helpers' sources in native/ are
+  the same as in 1.4.280. The patch's SHA-256 matches the one
+  find-new-version printed.
+- poudriere testport: build, stage-qa and check-plist clean; package,
+  install and deinstall pass. check-ps-calls.cjs: 62 ps column lists,
+  all rewritten. pkg-plist unchanged.
+- In the testport jail (poudriere testport -I, which shares the host's
+  network), from the package and its run dependencies, orcad bound to
+  127.0.0.1:
+  - service start: daemon(8) as root, orcad and its terminal daemon as
+    orca; "Orca server ready" and "Terminal daemon: live -- PTY self-test
+    passed (pty-spawn: healthy)".
+  - `service orca_ide pair` prints both links.
+  - CLI: `status` (runtime ready, connected), `repo add`, `terminal
+    create` with a command that starts a background job, `terminal read`
+    (the shell's output came back), and `terminal close`, which killed
+    the job.
+  - `service orca_ide stop` left no orcad, node or daemon(8) behind; the
+    log has no errors.
+
+With 1.4.280, on FreeBSD 15.1 amd64 with www/node24 24.22.3:
+
+- poudriere testport: build, stage-qa and check-plist clean;
+  package, install and deinstall pass. check-ps-calls.cjs: 62 ps
+  column lists, all rewritten. pkg-plist unchanged.
+- node-pty's patch adds watchProcessExit, and pty.cc now includes uv.h,
+  which needs the CPPFLAGS described in "How the port is built"; the
+  watch is null on FreeBSD (see "Open issues").
+- provider-exec.c, with the new stub patch, built on the host with
+  -Wall -Wextra: the only warnings are three unused identity_*
+  functions, which only the sweep calls.
+- In a throwaway vnet jail without internet access (a clone of the 15.1
+  build jail), from the package and its run dependencies, orcad bound to
+  127.0.0.1:
+  - service start: daemon(8) as root, orcad and its terminal daemon as
+    orca; "Orca server ready" and "Terminal daemon: live -- PTY self-test
+    passed (pty-spawn: healthy)". Without internet access the log also
+    shows "[agent-state-rules] download failed: fetch failed".
+  - `service orca_ide pair` prints both links; the web client's
+    web-index.html and its assets are served.
+  - CLI: `status`, `repo add`, `terminal create` with a command that
+    starts a background job, `terminal read` and `terminal close`, which
+    killed the job.
+  - `service orca_ide stop` left no orcad behind.
+
 With 1.4.268, on FreeBSD 15.1 amd64 with www/node24 24.22.1:
 
 - poudriere testport: build, stage-qa and check-plist clean;
@@ -474,6 +536,12 @@ Open issues
   orca-provider-exec built here. FreeBSD has a boot ID, kern.boot_id, but
   as 16 raw bytes, while orcad expects UUID text; adding it upstream,
   formatted as a UUID, would switch FreeBSD to the helper.
+- node-pty's watchProcessExit() returns null on FreeBSD (since 1.4.280),
+  so orcad learns that a terminal's foreground agent exited only when it
+  next inspects the terminal. FreeBSD has the same kqueue EVFILT_PROC /
+  NOTE_EXIT as macOS: building the patch's two __APPLE__ branches on
+  FreeBSD too (with <sys/event.h> and its HANDLE_EINTR) would very likely
+  give the watch, but that is untested.
 - FreeBSD's sun_path is 104 bytes, not Linux's 108. A terminal-daemon
   socket path of 104-107 bytes would fail instead of falling back to
   /tmp. Only very long profile paths are affected.
@@ -485,4 +553,5 @@ Open issues
   orca_ide_pairing=YES.
 - Worth sending upstream: the ps -o fix, a FreeBSD machine and boot
   identity (kern.hostuuid, kern.boottime), journal-file-lock's FreeBSD
-  branch, and freebsd in the orcad target list or a "system Node" mode.
+  branch, provider-exec's missing probe_known_members() stub, and
+  freebsd in the orcad target list or a "system Node" mode.
