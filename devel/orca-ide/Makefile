@@ -1,5 +1,5 @@
 PORTNAME=	orca-ide
-DISTVERSION=	1.4.281
+DISTVERSION=	1.4.282
 CATEGORIES=	devel
 MASTER_SITES=	https://github.com/stablyai/orca/releases/download/v${DISTVERSION}/:deb \
 		https://registry.npmjs.org/node-pty/-/:pty \

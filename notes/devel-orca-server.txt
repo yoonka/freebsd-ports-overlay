@@ -154,6 +154,29 @@ shared files stay in step.
 Tested
 ------
 
+With 1.4.282, on FreeBSD 15.1 amd64 with www/node24 24.22.3:
+
+- Only the server tarball changed: node-pty 1.1.0 and its patch,
+  @parcel/watcher 2.5.6, node-addon-api 7.1.1 and the helpers' sources
+  in native/ are the same as in 1.4.281. The tarball's and the patch's
+  SHA-256 match those find-new-version printed.
+- poudriere testport: build, stage-qa and check-plist clean; package,
+  install and deinstall pass. check-ps-calls.cjs: 62 ps column lists,
+  all rewritten. pkg-plist unchanged.
+- In the testport jail (poudriere testport -I, which shares the host's
+  network), from the package and its run dependencies, orcad bound to
+  127.0.0.1:
+  - service start: daemon(8) as root, orcad and its terminal daemon as
+    orca; "Orca server ready" and "Terminal daemon: live -- PTY
+    self-test passed (pty-spawn: healthy)".
+  - `service orca_server pair` prints the pairing link.
+  - CLI: `status` (runtime ready, connected), `repo add`, `terminal
+    create` with a command that starts a background job, `terminal
+    read` (the shell's output came back), and `terminal close`, which
+    killed the job.
+  - `service orca_server stop` left no orcad, node or daemon(8) behind;
+    the log has no errors.
+
 With 1.4.281, on FreeBSD 15.1 amd64 with www/node24 24.22.3:
 
 - Only the server tarball changed: node-pty 1.1.0 and its patch,
