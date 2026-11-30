@@ -18,19 +18,67 @@ Feather Mail has been installed to %%PREFIX%%/feather.
    The mail_queue: block in server.exs.sample spools deferred mail under
    %%FEATHER_SPOOLDIR%%; remove it to bounce temporary failures at once.
 
-2. PRIVILEGED PORTS
-   Feather binds SMTP ports 25/465/587. By default the service runs as the
-   unprivileged "feather" user, which CANNOT bind ports below 1024 without
-   extra configuration. Either:
-     - run as root:  sysrc feather_user="root"
-     - or grant the feather user low-port access via mac_portacl(4).
+   Keep secrets (tokens, relay passwords) out of the config files: read
+   them from a file owned by %%FEATHER_USER%%, mode 400, as shown in
+   pipeline.exs.sample.
+
+2. PORTS BELOW 1024
+   The service runs as the "%%FEATHER_USER%%" user (UID %%FEATHER_UID%%), and the BEAM
+   cannot drop privileges after binding. To bind the SMTP ports 25, 465
+   and 587, either run it as root:
+     sysrc feather_user="root"
+   or let the user bind them with mac_portacl(4). On the host (also when
+   feather runs in a jail):
+   - in /boot/loader.conf:
+       mac_portacl_load="YES"
+   - in /etc/sysctl.conf, the rules added to any already there (one
+     sysctl, comma-separated):
+       security.mac.portacl.rules=uid:%%FEATHER_UID%%:tcp:25,uid:%%FEATHER_UID%%:tcp:465,uid:%%FEATHER_UID%%:tcp:587
+       net.inet.ip.portrange.reservedhigh=0
+   - to apply them now: kldload mac_portacl, then the rules with sysctl,
+     then reservedhigh.
+   root stays exempt (security.mac.portacl.suser_exempt=1). A non-root
+   ntpd keeps port 123 through mac_ntpd; uid:123:udp:123 in the rules
+   makes sure. In a vnet jail, reservedhigh is the jail's own and must be
+   0 there as well. "service feather start" warns when the user cannot
+   bind ports below 1024.
 
 3. ENABLE AND START
      sysrc feather_enable="YES"
      service feather start
 
-   Logs:  %%FEATHER_LOGDIR%%/
+   Logs:  %%FEATHER_LOGDIR%%/, rotated daily by newsyslog
+          (%%PREFIX%%/etc/newsyslog.conf.d/feather.conf). The console log's
+          level is info, or feather_log_level in rc.conf.
    Docs:  https://github.com/yoonka/feather
+
+   pipeline.exs is reloaded when it changes if inotify-tools is installed
+   (the RELOAD option, on by default); server.exs needs a restart.
+EOM
+},
+{ type: upgrade
+  maximum_version: "1.2.0"
+  message: <<EOM
+feather 1.2.0 changes behaviour; check your configuration:
+
+- tls: :always on protocol: :tcp now means STARTTLS required: STARTTLS
+  is offered, AUTH only after it, and MAIL before it is refused (530).
+  Up to 1.1.2 it offered AUTH in clear text and no STARTTLS. For port 25,
+  use tls: :if_available. protocol: :ssl (port 465) is implicit TLS and
+  takes its certificate from tls_options.
+- FeatherAdapters.Auth.ZitadelIdP rejects people who have a second factor
+  (TOTP, security key, OTP, recovery codes) on their password; give them
+  a service account for mail, or set allow_mfa_users: true. Password
+  checks no longer leave sessions in ZITADEL.
+- SMTPForward reads tls: :optional as :if_available (it meant no TLS).
+- The console log is written at info (feather_log_level in rc.conf, or
+  log_level in server.exs), and newsyslog rotates the logs
+  (%%PREFIX%%/etc/newsyslog.conf.d/feather.conf); daemon(8) reopens
+  console.log on SIGHUP.
+- To bind ports below 1024 as the "%%FEATHER_USER%%" user (UID %%FEATHER_UID%%), see the
+  mac_portacl steps in: pkg info -D feather
+
+Restart feather afterwards: service feather restart
 EOM
 }
 ]

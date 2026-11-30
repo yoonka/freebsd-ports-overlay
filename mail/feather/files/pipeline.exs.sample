@@ -1,5 +1,12 @@
 domain = System.get_env("FEATHER_DOMAIN") || "localhost"
 
+# Secrets (an identity provider's service token, SMTP relay passwords) do
+# not belong in this file, which is world-readable. Read them from a file
+# only root and feather can read (owner feather, mode 400), for example:
+#
+#   zitadel_service_pat =
+#     "/usr/local/etc/feather/zitadel.pat" |> File.read!() |> String.trim()
+
 pipeline =
   [
     {FeatherAdapters.Access.SimpleAccess,

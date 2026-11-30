@@ -1,0 +1,13 @@
+# Rotation of feather's logs. Change the names if you set feather_log in
+# rc.conf or log to other files.
+#
+# console.log is written by daemon(8), which reopens it on SIGHUP; the pid
+# file is daemon's. feather.log (feather's own log) and mail.log (the file
+# backend of FeatherAdapters.Logging.MailLogger, if pipeline.exs uses it)
+# are opened for every line, so they need no signal (N). A file that does
+# not exist is skipped.
+#
+# logfilename				[owner:group]		mode count size when  flags [/pid_file]
+%%FEATHER_LOGDIR%%/console.log	root:wheel		600  7     *    @T00  JC    /var/run/feather_daemon.pid
+%%FEATHER_LOGDIR%%/feather.log	%%FEATHER_USER%%:%%FEATHER_GROUP%%	640  7     *    @T00  JN
+%%FEATHER_LOGDIR%%/mail.log	%%FEATHER_USER%%:%%FEATHER_GROUP%%	640  30    *    @T00  JN

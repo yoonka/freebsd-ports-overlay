@@ -1,6 +1,6 @@
 PORTNAME=	feather
 DISTVERSIONPREFIX=	v
-DISTVERSION=	1.1.2
+DISTVERSION=	1.2.1
 CATEGORIES=	mail
 
 MAINTAINER=	nguthiruedwin@gmail.com
@@ -8,8 +8,7 @@ COMMENT=	Modern, developer-friendly SMTP mail server built on Elixir/BEAM
 WWW=		https://github.com/yoonka/feather
 
 LICENSE=	BSD3CLAUSE
-# TODO: add a LICENSE file to the upstream repo, then set:
-#   LICENSE_FILE=	${WRKSRC}/LICENSE
+LICENSE_FILE=	${WRKSRC}/LICENSE
 
 ONLY_FOR_ARCHS=	amd64 aarch64
 
@@ -37,14 +36,27 @@ GROUPS=		feather
 UID_FILES+=	${.CURDIR:H:H}/UIDs
 GID_FILES+=	${.CURDIR:H:H}/GIDs
 
+OPTIONS_DEFINE=	RELOAD
+OPTIONS_DEFAULT=	RELOAD
+RELOAD_DESC=	Reload pipeline.exs on change (inotify-tools)
+# feather's config watcher (the file_system library) runs inotifywait.
+# Without it, pipeline.exs changes need a restart.
+RELOAD_RUN_DEPENDS=	inotifywait:sysutils/inotify-tools
+
 USE_RC_SUBR=	feather
 
-SUB_FILES=	pkg-message
+SUB_FILES=	feather.newsyslog pkg-message
 SUB_LIST=	PORTNAME=${PORTNAME} \
 		FEATHER_USER=${USERS} \
 		FEATHER_GROUP=${GROUPS} \
+		FEATHER_UID=${_FEATHER_UID} \
 		FEATHER_LOGDIR=${FEATHER_LOGDIR} \
 		FEATHER_SPOOLDIR=${FEATHER_SPOOLDIR}
+
+# The UID the package creates its user with, for the mac_portacl rules in
+# pkg-message: from the same UID file(s) as USERS, read when SUB_LIST is
+# applied.
+_FEATHER_UID=	${:!${SED} -n '/^${USERS}:/{s/^[^:]*:[^:]*:\([0-9]*\):.*/\1/p;q;}' ${UID_FILES}!}
 
 # NB: deliberately do NOT expose FEATHER_USER in PLIST_SUB. Its value is
 # "feather", which also happens to be the install-directory name; adding it
@@ -66,7 +78,7 @@ FEATHER_SPOOLDIR=	/var/spool/feather
 # per-build cache restored from the prefetched deps archive; MIX_ENV=prod so we
 # assemble the production release. FEATHER_VERSION is how upstream's release
 # CI stamps the tag into the release; without it mix.exs falls back to the
-# VERSION file, which upstream does not bump (it reads 1.0.102 at v1.1.2).
+# VERSION file, which upstream has not always bumped (1.0.102 at v1.1.2).
 _MIX_HOME=	${WRKDIR}/.mix
 MIX_ENV=	MIX_ENV=prod \
 		FEATHER_VERSION=${DISTVERSION} \
@@ -164,6 +176,9 @@ post-install:
 		${STAGEDIR}${ETCDIR}/server.exs.sample
 	${INSTALL_DATA} ${FILESDIR}/pipeline.exs.sample \
 		${STAGEDIR}${ETCDIR}/pipeline.exs.sample
+	@${MKDIR} ${STAGEDIR}${PREFIX}/etc/newsyslog.conf.d
+	${INSTALL_DATA} ${WRKDIR}/feather.newsyslog \
+		${STAGEDIR}${PREFIX}/etc/newsyslog.conf.d/feather.conf.sample
 	@${MKDIR} ${STAGEDIR}${FEATHER_LOGDIR} ${STAGEDIR}${FEATHER_SPOOLDIR}
 	# Strip the bundled ERTS binaries and NIF shared objects (mix release
 	# copies them unstripped, and the ERTS binaries land read-only so they

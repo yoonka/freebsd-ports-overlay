@@ -1,5 +1,6 @@
 bin/feather
 @sample %%ETCDIR%%/pipeline.exs.sample
 @sample %%ETCDIR%%/server.exs.sample
+@sample etc/newsyslog.conf.d/feather.conf.sample
 @dir(feather,feather,0750) %%FEATHER_LOGDIR%%
 @dir(feather,feather,0700) %%FEATHER_SPOOLDIR%%
