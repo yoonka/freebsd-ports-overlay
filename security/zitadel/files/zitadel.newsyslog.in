@@ -1,0 +1,6 @@
+# Rotation of ZITADEL's log. The rc script runs ZITADEL under daemon(8),
+# which writes the log and reopens it on SIGHUP; the pid file is daemon's.
+# Change the log file name here if you set zitadel_log in rc.conf.
+#
+# logfilename			[owner:group]		mode count size when  flags [/pid_file]
+%%ZITADEL_LOGDIR%%/zitadel.log	%%ZITADEL_USER%%:%%ZITADEL_GROUP%%	640  7     *    @T00  JC    /var/run/zitadel/daemon.pid

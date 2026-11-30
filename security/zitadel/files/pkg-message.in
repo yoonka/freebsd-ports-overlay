@@ -3,31 +3,75 @@
   message: <<EOM
 Zitadel has been installed.
 
-1. PREPARE POSTGRESQL
-   Zitadel can initialize its own database. Ensure PostgreSQL is running
-   and accessible via the credentials in %%ETCDIR%%/zitadel.yaml.
+1. CONFIGURE
+   Edit %%ETCDIR%%/zitadel.yaml:
+   the external domain, and ZITADEL's own database role
+   (Database.Postgres.User), which init creates with the password given
+   there. ZITADEL reads the file as %%ZITADEL_USER%%:
+     chown root:%%ZITADEL_GROUP%% %%ETCDIR%%/zitadel.yaml
+     chmod 640 %%ETCDIR%%/zitadel.yaml
 
-   Alternatively, create the database manually:
-     sudo -u postgres createuser zitadel
-     sudo -u postgres createdb -O zitadel zitadel
+2. CREATE THE MASTER KEY (exactly 32 characters, no newline)
+     install -o %%ZITADEL_USER%% -g %%ZITADEL_GROUP%% -m 400 /dev/null %%ETCDIR%%/masterkey
+     LC_ALL=C tr -dc 'A-Za-z0-9' < /dev/urandom | head -c 32 > %%ETCDIR%%/masterkey
+   Back it up: without it, the secrets ZITADEL keeps in its database
+   cannot be decrypted.
 
-2. CONFIGURE
-   Edit the configuration file:
-     edit %%ETCDIR%%/zitadel.yaml
-
-3. SET THE MASTER KEY (required, exactly 32 characters)
-     sysrc zitadel_masterkey="$(openssl rand -base64 24)"
-
-4. ENABLE AND START
+3. ENABLE
      sysrc zitadel_enable="YES"
-     service zitadel start
+     sysrc zitadel_masterkey_file="%%ETCDIR%%/masterkey"
 
-5. CONNECT
+4. INITIALISE THE DATABASE (once)
+   With PostgreSQL running, put the superuser's credentials
+   (Database.Postgres.Admin, see zitadel.yaml.sample) in a file readable
+   by root only, for example %%ETCDIR%%/init.yaml, then:
+     sysrc zitadel_init_config="%%ETCDIR%%/init.yaml"
+     service zitadel init
+   Only init uses these credentials. Afterwards the file can be removed.
+
+5. START
+     service zitadel start
+   This runs the migrations (also after every upgrade), then the server.
+   For the first start, zitadel_steps can name a steps file (for example
+   with the FirstInstance settings).
+
+6. CONNECT
    Management Console: http://localhost:8080/ui/console
    Health check:       http://localhost:8080/debug/healthz
 
    For production use, configure TLS or use a reverse proxy.
    Documentation: https://zitadel.com/docs/self-hosting/manage/configure
+
+The log, %%ZITADEL_LOGDIR%%/zitadel.log, is rotated daily by newsyslog
+(%%PREFIX%%/etc/newsyslog.conf.d/zitadel.conf), which cron runs; minimal
+jails may need the FreeBSD-newsyslog and FreeBSD-cron packages.
+EOM
+},
+{ type: upgrade
+  maximum_version: "4.20.6_1"
+  message: <<EOM
+The rc script has changed:
+
+- "service zitadel start" now runs "zitadel start-from-setup" instead of
+  "start-from-init". It no longer needs the PostgreSQL superuser, so the
+  Admin block can be removed from %%ETCDIR%%/zitadel.yaml. A new database
+  is initialised once with "service zitadel init" (see
+  %%PREFIX%%/etc/rc.d/zitadel). zitadel_command="start-from-init" keeps
+  the old behaviour.
+
+- The master key is no longer passed on ZITADEL's command line, where
+  ps(1) showed it. zitadel_masterkey still works (it is passed in the
+  environment), but a file is preferred, which keeps the key out of
+  rc.conf:
+    install -o %%ZITADEL_USER%% -g %%ZITADEL_GROUP%% -m 400 /dev/null %%ETCDIR%%/masterkey
+    sh -c '. /etc/rc.subr; load_rc_config zitadel; printf "%s" "$zitadel_masterkey"' > %%ETCDIR%%/masterkey
+    sysrc zitadel_masterkey_file="%%ETCDIR%%/masterkey"
+  then remove zitadel_masterkey from rc.conf (or rc.conf.d/zitadel).
+
+- The log is rotated by newsyslog
+  (%%PREFIX%%/etc/newsyslog.conf.d/zitadel.conf).
+
+Restart ZITADEL for these to take effect: service zitadel restart
 EOM
 }
 ]

@@ -1,7 +1,10 @@
 # Zitadel configuration for FreeBSD
 # Full reference: https://zitadel.com/docs/self-hosting/manage/configure
-# Defaults are in %%ETCDIR%%/defaults.yaml (do not edit).
+# Defaults are in defaults.yaml next to this file (do not edit).
 # Override only the values you need here.
+#
+# ZITADEL reads this file as the user it runs as (zitadel), and it holds
+# ZITADEL's database password: make it owner root, group zitadel, mode 640.
 
 ExternalSecure: false
 TLS:
@@ -23,11 +26,18 @@ Database:
       Password: ""
       SSL:
         Mode: disable
-    Admin:
-      Username: postgres
-      Password: ""
-      SSL:
-        Mode: disable
+    # No Admin block here. The PostgreSQL superuser is needed only once, by
+    # "service zitadel init", which creates the database and the role above.
+    # Put the Admin block in a file of its own, readable by root only, and
+    # point zitadel_init_config in rc.conf at it:
+    #
+    #   Database:
+    #     Postgres:
+    #       Admin:
+    #         Username: postgres
+    #         Password: ""
+    #         SSL:
+    #           Mode: disable
 
 # Use the built-in (v1) login UI served by the ZITADEL binary. ZITADEL v4
 # defaults to Login v2, a separate application served at /ui/v2/login that

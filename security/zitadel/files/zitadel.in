@@ -3,22 +3,49 @@
 # PROVIDE: zitadel
 # REQUIRE: LOGIN postgresql
 # KEYWORD: shutdown
-
 #
 # Add the following lines to /etc/rc.conf to enable zitadel:
 #
 # zitadel_enable="YES"
-# zitadel_masterkey="<32-character-encryption-key>"
+# zitadel_masterkey_file="%%ETCDIR%%/masterkey"
+#
+# The masterkey file holds exactly 32 characters, without a newline. It must
+# be readable by zitadel_user and by no one else (owner zitadel_user, mode
+# 400).
+#
+# ZITADEL runs in three phases: init creates its database and role, setup
+# runs the migrations (again after every upgrade), and start serves. Only
+# init needs PostgreSQL superuser rights. A new installation is initialised
+# once, with the admin credentials (Database.Postgres.Admin) in their own
+# file, zitadel_init_config, which may stay readable by root only:
+#
+#   service zitadel init
+#
+# start then runs "zitadel start-from-setup" (setup, then the server) with
+# ZITADEL's own database role from zitadel_config, which needs no Admin
+# block.
 #
 # Optional rc.conf variables:
 #
-# zitadel_user (str):       User to run as (default: zitadel)
-# zitadel_group (str):      Group to run as (default: zitadel)
-# zitadel_config (str):     Config file (default: %%ETCDIR%%/zitadel.yaml)
-# zitadel_masterkey (str):  32-char encryption key (REQUIRED)
-# zitadel_args (str):       Extra arguments for zitadel
-# zitadel_log (str):        Log file (default: %%ZITADEL_LOGDIR%%/zitadel.log)
-#
+# zitadel_user (str):           User to run as (default: %%ZITADEL_USER%%)
+# zitadel_group (str):          Group to run as (default: %%ZITADEL_GROUP%%)
+# zitadel_config (str):         Config file (default: %%ETCDIR%%/zitadel.yaml)
+# zitadel_init_config (str):    Extra config for "init" only: the admin
+#                               credentials (default: none)
+# zitadel_steps (str):          Steps file for the first setup, e.g.
+#                               FirstInstance (default: none)
+# zitadel_masterkey_file (str): File holding the masterkey
+# zitadel_masterkey (str):      The masterkey itself, if there is no
+#                               zitadel_masterkey_file; passed to ZITADEL
+#                               in its environment, never on its command
+#                               line. Prefer the file.
+# zitadel_command (str):        start-from-setup (default), start, or
+#                               start-from-init (needs the Admin block in
+#                               zitadel_config)
+# zitadel_args (str):           Extra arguments for zitadel
+# zitadel_log (str):            Log file (default: %%ZITADEL_LOGDIR%%/zitadel.log);
+#                               newsyslog.conf.d/zitadel.conf rotates the
+#                               default one
 
 . /etc/rc.subr
 
@@ -31,34 +58,33 @@ load_rc_config ${name}
 : ${zitadel_user:="%%ZITADEL_USER%%"}
 : ${zitadel_group:="%%ZITADEL_GROUP%%"}
 : ${zitadel_config:="%%ETCDIR%%/zitadel.yaml"}
+: ${zitadel_init_config:=""}
+: ${zitadel_steps:=""}
+: ${zitadel_masterkey_file:=""}
 : ${zitadel_masterkey:=""}
+: ${zitadel_command:="start-from-setup"}
 : ${zitadel_args:=""}
 : ${zitadel_log:="%%ZITADEL_LOGDIR%%/zitadel.log"}
 
-# daemon(8) is run with -u ${zitadel_user}, so it writes the pidfile after
-# dropping privileges; keep it in a directory the run user owns rather than
-# root-owned /var/run.
+# rc.subr puts ${name}_flags right after ${command}, which is daemon(8) here,
+# and daemon(8) refuses ZITADEL's options. They go to zitadel instead.
+_zitadel_flags=${zitadel_flags}
+unset zitadel_flags
+
+# rc.subr runs daemon(8) as zitadel_user (it wraps the command in su), so
+# daemon must not get -u, and its pidfiles live in a directory that user
+# owns. pidfile is ZITADEL itself, for status and stop; newsyslog signals
+# the supervisor's pidfile, and -H makes daemon reopen the log on SIGHUP.
 pidfile="/var/run/${name}/${name}.pid"
+supervisor_pidfile="/var/run/${name}/daemon.pid"
 procname="%%PREFIX%%/bin/zitadel"
 command="/usr/sbin/daemon"
-
+extra_commands="init"
+init_cmd="zitadel_init"
 start_precmd="zitadel_precmd"
 
-zitadel_precmd()
+zitadel_dirs()
 {
-	if [ -z "${zitadel_masterkey}" ]; then
-		echo "ERROR: zitadel_masterkey is not set in /etc/rc.conf"
-		echo "  The masterkey must be exactly 32 characters."
-		echo "  Generate one with: openssl rand -base64 24"
-		echo "  Then set: sysrc zitadel_masterkey=\"<key>\""
-		return 1
-	fi
-
-	if [ ${#zitadel_masterkey} -ne 32 ]; then
-		echo "ERROR: zitadel_masterkey must be exactly 32 characters (got ${#zitadel_masterkey})"
-		return 1
-	fi
-
 	install -d -o ${zitadel_user} -g ${zitadel_group} -m 750 %%ZITADEL_LOGDIR%%
 	install -d -o ${zitadel_user} -g ${zitadel_group} -m 750 %%ZITADEL_DBDIR%%
 	install -d -o ${zitadel_user} -g ${zitadel_group} -m 755 /var/run/${name}
@@ -67,15 +93,87 @@ zitadel_precmd()
 	chmod 640 ${zitadel_log}
 }
 
-# rc.subr already runs this command as ${zitadel_user} (it is the rc "user"
-# var, so run_rc_command wraps it in `su -m ${zitadel_user}`). Passing -u to
-# daemon(8) as well makes daemon call setusercontext(3) as a non-root user,
-# which fails ("failed to set user environment"); so do NOT pass -u here.
-command_args="-f -p ${pidfile} -o ${zitadel_log} \
-	${procname} start-from-init \
-	--config %%ETCDIR%%/defaults.yaml \
-	--config ${zitadel_config} \
-	--masterkey ${zitadel_masterkey} \
-	${zitadel_args}"
+# ZITADEL only warns about a config file it cannot read and carries on with
+# its built-in defaults, so check its files as the user it runs as.
+zitadel_readable()
+{
+	if ! su -m ${zitadel_user} -c "test -r '$1'"; then
+		echo "ERROR: $1 is missing or not readable by ${zitadel_user}" >&2
+		return 1
+	fi
+}
+
+# Sets _zitadel_masterkey_arg. The key itself never goes on a command line,
+# where ps(1) would show it to every user.
+zitadel_masterkey_setup()
+{
+	unset ZITADEL_MASTERKEY
+	if [ -n "${zitadel_masterkey_file}" ]; then
+		zitadel_readable "${zitadel_masterkey_file}" || return 1
+		if [ "$(stat -f %z "${zitadel_masterkey_file}")" -ne 32 ]; then
+			echo "ERROR: ${zitadel_masterkey_file} must hold exactly 32 characters, without a newline" >&2
+			return 1
+		fi
+		case "$(stat -f %Sp "${zitadel_masterkey_file}")" in
+		*---)	;;
+		*)	warn "${zitadel_masterkey_file} is readable by other users; chmod 400 it" ;;
+		esac
+		if [ -n "${zitadel_masterkey}" ]; then
+			warn "zitadel_masterkey is ignored, zitadel_masterkey_file is set; remove it from rc.conf"
+		fi
+		_zitadel_masterkey_arg="--masterkeyFile ${zitadel_masterkey_file}"
+	elif [ -n "${zitadel_masterkey}" ]; then
+		if [ ${#zitadel_masterkey} -ne 32 ]; then
+			echo "ERROR: zitadel_masterkey must be exactly 32 characters (got ${#zitadel_masterkey})" >&2
+			return 1
+		fi
+		ZITADEL_MASTERKEY=${zitadel_masterkey}
+		export ZITADEL_MASTERKEY
+		_zitadel_masterkey_arg="--masterkeyFromEnv"
+	else
+		echo "ERROR: set zitadel_masterkey_file in rc.conf (see %%PREFIX%%/etc/rc.d/${name})" >&2
+		return 1
+	fi
+}
+
+zitadel_precmd()
+{
+	zitadel_dirs
+	zitadel_readable "${zitadel_config}" || return 1
+	if [ -n "${zitadel_steps}" ]; then
+		zitadel_readable "${zitadel_steps}" || return 1
+	fi
+	zitadel_masterkey_setup || return 1
+	command_args="-f -p ${pidfile} -P ${supervisor_pidfile} -H \
+	    -o ${zitadel_log} \
+	    ${procname} ${zitadel_command} \
+	    --config %%ETCDIR%%/defaults.yaml \
+	    --config ${zitadel_config} \
+	    ${zitadel_steps:+--steps ${zitadel_steps}} \
+	    ${_zitadel_masterkey_arg} ${zitadel_args} ${_zitadel_flags}"
+}
+
+# init takes no masterkey. The admin credentials reach ZITADEL on its
+# standard input, opened here as root, so zitadel_user never needs to read
+# zitadel_init_config.
+zitadel_init()
+{
+	local _admin_config=""
+
+	zitadel_readable "${zitadel_config}" || return 1
+	if [ -n "${zitadel_init_config}" ]; then
+		if [ ! -r "${zitadel_init_config}" ]; then
+			echo "ERROR: zitadel_init_config ${zitadel_init_config} is missing or not readable" >&2
+			return 1
+		fi
+		_admin_config="--config /dev/stdin"
+	else
+		echo "${name}: zitadel_init_config is not set; init uses the Admin block of ${zitadel_config} or ZITADEL's defaults"
+	fi
+	su -m ${zitadel_user} -c "${procname} init \
+	    --config %%ETCDIR%%/defaults.yaml \
+	    --config ${zitadel_config} \
+	    ${_admin_config}" < "${zitadel_init_config:-/dev/null}"
+}
 
 run_rc_command "$1"

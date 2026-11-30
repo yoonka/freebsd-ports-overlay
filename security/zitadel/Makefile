@@ -1,6 +1,7 @@
 PORTNAME=	zitadel
 DISTVERSIONPREFIX=	v
 DISTVERSION=	4.20.6
+PORTREVISION=	1
 CATEGORIES=	security www
 
 MAINTAINER=	ports@FreeBSD.org
@@ -65,7 +66,7 @@ GID_FILES+=	${.CURDIR:H:H}/GIDs
 
 USE_RC_SUBR=	zitadel
 
-SUB_FILES=	pkg-message
+SUB_FILES=	pkg-message zitadel.newsyslog
 SUB_LIST=	PORTNAME=${PORTNAME} \
 		ZITADEL_USER=${USERS} \
 		ZITADEL_GROUP=${GROUPS} \
@@ -277,6 +278,9 @@ post-install:
 	${MKDIR} ${STAGEDIR}${ETCDIR}
 	${INSTALL_DATA} ${WRKSRC}/cmd/defaults.yaml ${STAGEDIR}${ETCDIR}/defaults.yaml
 	${INSTALL_DATA} ${FILESDIR}/zitadel.yaml.sample ${STAGEDIR}${ETCDIR}/zitadel.yaml.sample
+	${MKDIR} ${STAGEDIR}${PREFIX}/etc/newsyslog.conf.d
+	${INSTALL_DATA} ${WRKDIR}/zitadel.newsyslog \
+		${STAGEDIR}${PREFIX}/etc/newsyslog.conf.d/zitadel.conf.sample
 	@${MKDIR} ${STAGEDIR}${ZITADEL_DBDIR}
 	@${MKDIR} ${STAGEDIR}${ZITADEL_LOGDIR}
 
