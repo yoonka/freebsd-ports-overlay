@@ -1,11 +1,13 @@
-duckport runs SQL against a DuckDB database file. It reads requests on
-standard input and writes JSON on standard output, so that an Erlang or
+duckport runs SQL against a DuckDB database file. It reads calls on
+standard input and answers on standard output, so that an Erlang or
 Elixir application can run it as a port.
 
-In its line mode each input line is one SQL statement. With --jsonl it
-speaks a versioned request protocol: correlated requests, parameterised
-queries, and batches of statements committed in one transaction, each
-acknowledged only once it is durable. jsonl_port is the Elixir client
-for that protocol.
+In its line mode each input line is one SQL statement, and each answer
+one line of JSON. With --etf it speaks the beamports protocol, Erlang
+terms over {packet, 4}: correlated calls, parameterised queries whose
+values keep their types, and batches of statements committed in one
+transaction, each acknowledged only once it is durable. etf_port is the
+Elixir client for that protocol, and devel/beamports drives it from a
+shell.
 
 DuckDB 2.0 is built in from source.

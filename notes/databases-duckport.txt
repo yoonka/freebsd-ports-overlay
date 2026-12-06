@@ -2,19 +2,29 @@ databases/duckport: DuckDB SQL engine run as an Erlang port
 ===========================================================
 
 New port. duckport runs SQL against a DuckDB database file, reading
-requests on standard input and writing JSON on standard output.
+calls on standard input and answering on standard output.
 
 - Line mode: one SQL statement per line, answered with
   {"rows":[...]} or {"error":"..."}.
-- --jsonl: the operations query (SQL with typed parameters, at most
-  1000 rows) and batch (statements in one transaction).
+- --etf: the operations query (SQL with typed parameters, at most
+  1000 rows) and batch (statements in one transaction). Values keep
+  their types: integers of every width (HUGEINT included) are
+  integers, a BLOB is bytes, DECIMAL, dates and timestamps are text.
 
-With --jsonl it speaks the request protocol described in beamports'
-README: one JSON object per line each way, a version and a request_id
-that the reply repeats, at most 16 MiB per line, and success reported
-only once the change is durable. jsonl_port, in the same repository, is
-the Elixir client for it; it is not ported on its own, since
-applications compile it in.
+With --etf it speaks the beamports protocol described in beamports' README
+(protocol 2): one Erlang term in the external term format per message,
+each after a 4-byte length ({packet, 4}), from a bounded subset
+(integers of any size, floats, binaries, lists, maps with binary keys,
+true, false and nil); a hello and a running state first, then replies
+that carry their call's id, at most 16 MiB per message, and success
+reported only once the change is durable. etf_port, in the same
+repository, is the Elixir client for it; it is not ported on its own,
+since applications compile it in. devel/beamports drives it from a
+shell with JSON lines.
+
+2.0.0 replaced --jsonl (JSON lines, protocol 1, with jsonl_port as the
+client) with --etf. --jsonl now exits with a message pointing to --etf
+and to beamports jsonl.
 
 Overlay: https://github.com/yoonka/freebsd-ports-overlay
 (databases/duckport)
@@ -23,16 +33,18 @@ Overlay: https://github.com/yoonka/freebsd-ports-overlay
 Version
 -------
 
-1.2.0, from the tag v1.2.0 of beamports
+2.0.0, from the tag v2.0.0 of beamports
 (https://github.com/yoonka/beamports, BSD-3-Clause). beamports holds
 several programs and their Elixir clients, one directory each, and a
-tag releases all of them at one version. Its four ports
+tag releases all of them at one version. Its five ports
 (sysutils/knotify, databases/duckport, databases/oxiport,
-databases/tantiport) share the version and the source settings in
-sysutils/knotify/Makefile.beamports and move to a new tag together.
-They fetch the same distfile, the whole repository (about 100 kB), and
-each builds in its own directory (WRKSRC_SUBDIR=${PORTNAME});
-LICENSE_FILE is the repository's LICENSE one level up. Before 1.1.0, duckport was developed in a private
+databases/tantiport, devel/beamports) share the version and the source
+settings in sysutils/knotify/Makefile.beamports and move to a new tag
+together. They fetch the same distfile, the whole repository (about
+150 kB), and each builds in its own directory
+(WRKSRC_SUBDIR=${PORTNAME}); LICENSE_FILE is the repository's LICENSE
+one level up. The protocol's crate, etf/ (beamports_etf), is used by
+path from the same distfile, so it is in no Makefile.crates. Before 1.1.0, duckport was developed in a private
 repository.
 
 
@@ -56,6 +68,20 @@ new files get the 2.0 format, which 1.x cannot read. DuckDB 2.0.1 (in
 
 Tested
 ------
+
+With 2.0.0 (the tag v2.0.0 of beamports), on FreeBSD 15.1 amd64 with
+lang/rust 1.99.1:
+
+- poudriere testport: build, stage-qa and check-plist clean; package,
+  install and deinstall pass.
+- `make test`: upstream's 5 unit tests and its 2 protocol tests pass.
+- The binary built by the port, driven by devel/beamports
+  (beamports jsonl -- duckport --etf --database <file>): hello and the
+  running state, a batch creating a table and inserting a row with
+  parameters, and a query reading it back with the largest HUGEINT as
+  an integer and the DATE as ISO 8601 text; version() reports v2.0.1;
+  a syntax error fails the call with the port query_failed. The line
+  mode still answers, and --jsonl is refused with exit status 2.
 
 With 1.2.0 (the tag v1.2.0 of beamports), on FreeBSD 15.1 amd64 with
 lang/rust 1.99.1:

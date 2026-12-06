@@ -1,14 +1,16 @@
 # Shared by the ports of the beamports repository: sysutils/knotify,
-# databases/duckport, databases/oxiport and databases/tantiport. Each
-# port's Makefile sets PORTNAME, which is also its directory in the
-# repository, and what is its own, then includes this file. A beamports
-# tag releases all of its projects at one version, so the four ports move
-# to a new tag together: change DISTVERSION here, then run makesum and
-# cargo-crates in each port, which keeps its own Makefile.crates and
-# distinfo.
+# databases/duckport, databases/oxiport, databases/tantiport and
+# devel/beamports. Each port's Makefile sets PORTNAME, which is also its
+# directory in the repository, and what is its own, then includes this
+# file. A beamports tag releases all of its projects at one version, so
+# the five ports move to a new tag together: change DISTVERSION here, then
+# run makesum and cargo-crates in each port, which keeps its own
+# Makefile.crates and distinfo. duckport, oxiport, tantiport and beamports
+# use the protocol's crate, etf/ (beamports_etf), by path from the same
+# tarball, so it is in no Makefile.crates.
 
 DISTVERSIONPREFIX=	v
-DISTVERSION=	1.2.0
+DISTVERSION=	2.0.0
 
 WWW=		https://github.com/yoonka/beamports
 

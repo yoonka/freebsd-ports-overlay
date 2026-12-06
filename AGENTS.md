@@ -53,6 +53,7 @@ committing.
 | databases/duckport | github.com/yoonka/beamports releases, `duckport/` | cargo; DuckDB from the duckdb crate's bundled source |
 | databases/oxiport | github.com/yoonka/beamports releases, `oxiport/` | cargo with libclang; a patch to the vendored oxigraph crate |
 | databases/tantiport | github.com/yoonka/beamports releases, `tantiport/` | cargo |
+| devel/beamports | github.com/yoonka/beamports releases, `beamports/` | cargo, no crates besides the in-tree protocol crate |
 | www/tusd | github.com/tus/tusd releases | Go modules, CGO off; replaces the base tree's port of the same name |
 | multimedia/jellyfin | the base tree's multimedia/jellyfin | temporary copy with one fix, see below; not updated here |
 
@@ -321,30 +322,38 @@ programs run as a port through the knotify_ex library. The library is
 not ported: applications compile it in and depend on this port for the
 binary. `notes/sysutils-knotify.txt` has the details.
 
-knotify and the three database ports below build from the beamports
-repository, one directory each (`WRKSRC_SUBDIR`). A beamports tag
-releases all of its projects at one version, so the four ports share
-their version and source settings in `sysutils/knotify/Makefile.beamports`
-and move to a new tag together, even when a program did not change.
+knotify, the three database ports and devel/beamports below build from
+the beamports repository, one directory each (`WRKSRC_SUBDIR`). A
+beamports tag releases all of its projects at one version, so the five
+ports share their version and source settings in
+`sysutils/knotify/Makefile.beamports` and move to a new tag together,
+even when a program did not change.
 
-1. Change `DISTVERSION` in `Makefile.beamports`, which moves all four
+1. Change `DISTVERSION` in `Makefile.beamports`, which moves all five
    ports. Then, in each of them, run makesum, `make extract` and
-   `make cargo-crates > Makefile.crates`, and makesum again.
+   `make cargo-crates > Makefile.crates`, and makesum again
+   (devel/beamports has no crates and no Makefile.crates).
 2. Run `make test` with the flags from "Running make outside
-   poudriere". testport does not run upstream's tests, and they cover
-   the ETF protocol that knotify_ex speaks.
+   poudriere", in all five ports. testport does not run upstream's
+   tests, and they cover the ETF protocol that knotify_ex speaks and,
+   since 2.0.0, the beamports protocol of the other four.
 3. Run testport, then a short check of both modes: JSON events for a
    create, modify and remove, and an ETF `ready` and `paths` batch from
    an Erlang port (`{packet, 4}`, a credit sent after `ready`).
 
-### databases/duckport, databases/oxiport, databases/tantiport
+### databases/duckport, databases/oxiport, databases/tantiport, devel/beamports
 
 Database engines (DuckDB, Oxigraph, Tantivy) that Erlang and Elixir
 applications run as ports. Like knotify, each is one directory of the
 beamports repository and takes its version from
 `sysutils/knotify/Makefile.beamports`: update them together with
-knotify. Their Elixir client, jsonl_port, is not ported.
-`notes/databases-<port>.txt` has the details.
+knotify. Since 2.0.0 they speak the beamports protocol (`--etf`,
+Erlang terms over `{packet, 4}`), implemented by the repository's
+`etf/` crate, which they use by path from the same distfile. Their
+Elixir client, etf_port, is not ported. devel/beamports is the shell
+tool for that protocol (`beamports jsonl -- <program> --etf ...`).
+`notes/databases-<port>.txt` and `notes/devel-beamports.txt` have the
+details.
 
 1. After the version change in `Makefile.beamports`, run makesum,
    `make extract` and `make cargo-crates > Makefile.crates`, and
@@ -361,6 +370,8 @@ knotify. Their Elixir client, jsonl_port, is not ported.
    CARGO_INSTALL_ARGS that 1.1.0 needed.
 3. Run testport. duckport and oxiport compile DuckDB and RocksDB from
    C++ source and take much longer than tantiport.
+4. Check each database program through the staged `beamports` binary:
+   a change and a read with `beamports jsonl -- <program> --etf ...`.
 
 ### www/tusd
 

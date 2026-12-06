@@ -39,44 +39,51 @@ authoritative.
 
 | Port | Version | What it is | Source |
 |---|---|---|---|
-| `databases/duckport` | 1.2.0 | SQL on a DuckDB database, for Erlang and Elixir ports | [yoonka/beamports](https://github.com/yoonka/beamports) (`duckport/`) |
+| `databases/duckport` | 2.0.0 | SQL on a DuckDB database, for Erlang and Elixir ports | [yoonka/beamports](https://github.com/yoonka/beamports) (`duckport/`) |
 | `databases/oxigraph` | 0.5.13 | Oxigraph graph database and SPARQL server | [oxigraph/oxigraph](https://github.com/oxigraph/oxigraph) |
-| `databases/oxiport` | 1.2.0 | SPARQL on an Oxigraph RDF store, for Erlang and Elixir ports | [yoonka/beamports](https://github.com/yoonka/beamports) (`oxiport/`) |
-| `databases/tantiport` | 1.2.0 | Full-text search with Tantivy, for Erlang and Elixir ports | [yoonka/beamports](https://github.com/yoonka/beamports) (`tantiport/`) |
-| `devel/orca-ide` | 1.4.281 | Orca's agent IDE server, with the browser client | [stablyai/orca](https://github.com/stablyai/orca) |
-| `devel/orca-server` | 1.4.281 | Orca's agent IDE server, upstream's server-only release | [stablyai/orca](https://github.com/stablyai/orca) |
+| `databases/oxiport` | 2.0.0 | SPARQL on an Oxigraph RDF store, for Erlang and Elixir ports | [yoonka/beamports](https://github.com/yoonka/beamports) (`oxiport/`) |
+| `databases/tantiport` | 2.0.0 | Full-text search with Tantivy, for Erlang and Elixir ports | [yoonka/beamports](https://github.com/yoonka/beamports) (`tantiport/`) |
+| `devel/beamports` | 2.0.0 | Drives a program that speaks the beamports protocol from a shell, with JSON lines | [yoonka/beamports](https://github.com/yoonka/beamports) (`beamports/`) |
+| `devel/orca-ide` | 1.4.292 | Orca's agent IDE server, with the browser client | [stablyai/orca](https://github.com/stablyai/orca) |
+| `devel/orca-server` | 1.4.292 | Orca's agent IDE server, upstream's server-only release | [stablyai/orca](https://github.com/stablyai/orca) |
 | `lang/bun` | 1.4.5 | Bun JavaScript runtime, the official FreeBSD release binaries | [oven-sh/bun](https://github.com/oven-sh/bun) |
-| `mail/feather` | 1.2.1 | Feather Mail, an SMTP server built on Elixir | [yoonka/feather](https://github.com/yoonka/feather) |
-| `misc/claude-code` | 2.1.332 | Claude Code, Anthropic's coding agent, running on `lang/bun` | npm [`@anthropic-ai/claude-code-linux-x64`](https://www.npmjs.com/package/@anthropic-ai/claude-code-linux-x64); [anthropics/claude-code](https://github.com/anthropics/claude-code) |
+| `mail/feather` | 1.2.2 | Feather Mail, an SMTP server built on Elixir | [yoonka/feather](https://github.com/yoonka/feather) |
+| `misc/claude-code` | 2.1.337 | Claude Code, Anthropic's coding agent, running on `lang/bun` | npm [`@anthropic-ai/claude-code-linux-x64`](https://www.npmjs.com/package/@anthropic-ai/claude-code-linux-x64); [anthropics/claude-code](https://github.com/anthropics/claude-code) |
 | `multimedia/jellyfin` | 12.4 | Temporary copy of FreeBSD's port with one fix | [jellyfin/jellyfin](https://github.com/jellyfin/jellyfin), [jellyfin/jellyfin-web](https://github.com/jellyfin/jellyfin-web) |
 | `multimedia/livekit-egress` | 1.15.0 | Records and streams LiveKit rooms, participants and tracks | [livekit/egress](https://github.com/livekit/egress) |
 | `multimedia/livekit-ingress` | 1.6.0 | Brings RTMP, WHIP, SRT and URL streams into LiveKit rooms | [livekit/ingress](https://github.com/livekit/ingress) |
 | `net/livekit-server` | 1.13.11 | LiveKit WebRTC SFU and signaling server | [livekit/livekit](https://github.com/livekit/livekit) |
-| `security/zitadel` | 4.20.6 | ZITADEL identity and access management | [zitadel/zitadel](https://github.com/zitadel/zitadel) |
-| `sysutils/knotify` | 1.2.0 | File system watcher reporting changes as JSON or Erlang terms | [yoonka/beamports](https://github.com/yoonka/beamports) (`knotify/`) |
+| `security/zitadel` | 4.21.0 | ZITADEL identity and access management | [zitadel/zitadel](https://github.com/zitadel/zitadel) |
+| `sysutils/knotify` | 2.0.0 | File system watcher reporting changes as JSON or Erlang terms | [yoonka/beamports](https://github.com/yoonka/beamports) (`knotify/`) |
 | `www/tusd` | 2.10.4 | tusd, the reference server of the tus resumable upload protocol | [tus/tusd](https://github.com/tus/tusd) |
 
 ## Notes on the ports
 
-### Erlang and Elixir ports: knotify, duckport, oxiport, tantiport
+### Erlang and Elixir ports: knotify, duckport, oxiport, tantiport, beamports
 
-These four are programs from the
-[beamports](https://github.com/yoonka/beamports) repository that Erlang
-and Elixir applications run as
+These five are programs from the
+[beamports](https://github.com/yoonka/beamports) repository; the first
+four are run by Erlang and Elixir applications as
 [ports](https://www.erlang.org/doc/system/ports.html). A beamports tag
-releases all of them at one version, so the four ports share their
+releases all of them at one version, so the five ports share their
 version and source settings in `sysutils/knotify/Makefile.beamports` and
 are updated together.
 
 - **duckport, oxiport and tantiport** each have their database engine
   built in as a library: DuckDB 2.0, Oxigraph 0.5 with its RocksDB
-  storage, and Tantivy. Started with `--jsonl`, each speaks the same
-  request protocol on standard input and output: one JSON object per line,
-  with request IDs, parameters passed separately from the query, and
-  changes acknowledged only once they are durable. The Elixir client for
-  the protocol is the Hex package `jsonl_port`. The programs do not use
+  storage, and Tantivy. Started with `--etf`, each speaks the beamports
+  protocol on standard input and output: Erlang terms, each after a
+  4-byte length (`{packet, 4}`), with call IDs, parameters passed
+  separately from the query and keeping their types, and changes
+  acknowledged only once they are durable. The Elixir client for the
+  protocol is the Hex package `etf_port`. Since 2.0.0 the JSON lines of
+  `--jsonl` are gone from the programs. The programs do not use
   FreeBSD's `databases/duckdb` or this overlay's `databases/oxigraph`.
   tantiport links `archivers/zstd`.
+- **beamports** (`devel/beamports`) drives such a program from a shell:
+  `beamports jsonl -- duckport --etf --database notes.duckdb` turns each
+  JSON line it reads into a call and writes each message the program
+  sends as a JSON line.
 - **knotify** watches files and directories and reports changes as JSON
   events, or with `--protocol etf` as Erlang terms for a port, driven by
   the Elixir library `knotify_ex`. It watches through inotify(2), so it

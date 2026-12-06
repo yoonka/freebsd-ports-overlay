@@ -1,4 +1,4 @@
-TIMESTAMP = 1795273529
+TIMESTAMP = 1796583904
 SHA256 (rust/crates/adler2-2.0.1.crate) = 320119579fcad9c21884f5c4861d16174d0e06250625266f50fe6898340abefa
 SIZE (rust/crates/adler2-2.0.1.crate) = 13366
 SHA256 (rust/crates/ahash-0.8.12.crate) = 5a15f179cd60c4584b8a8c596927aadc462e27f2ca70c04e0071964a73ba7a75
@@ -285,5 +285,5 @@ SHA256 (rust/crates/zlib-rs-0.6.8.crate) = b268e58e7c693d7c271f93ffc4ba3b3804125
 SIZE (rust/crates/zlib-rs-0.6.8.crate) = 215857
 SHA256 (rust/crates/zmij-1.0.23.crate) = 29666d0abbfad1e3dc4dcf6144730dd3a3ab225bbbdac83319345b1b44ccfc1b
 SIZE (rust/crates/zmij-1.0.23.crate) = 28612
-SHA256 (yoonka-beamports-v1.2.0_GH0.tar.gz) = 9d9e3adc4c08462186fd26fc2d78218eadf79eb782efab7405a78780ca75ec45
-SIZE (yoonka-beamports-v1.2.0_GH0.tar.gz) = 104006
+SHA256 (yoonka-beamports-v2.0.0_GH0.tar.gz) = 381f2e2b72e5bd3d51fe11b1ee3612cae576e64aa30d44610dbbd27c015df3f8
+SIZE (yoonka-beamports-v2.0.0_GH0.tar.gz) = 146933

@@ -1,4 +1,4 @@
-TIMESTAMP = 1795273546
+TIMESTAMP = 1796583911
 SHA256 (rust/crates/aho-corasick-1.1.5.crate) = c982642fa9e8606056828ee9a8505737230110bb1099153c79efe865c59d12ba
 SIZE (rust/crates/aho-corasick-1.1.5.crate) = 184315
 SHA256 (rust/crates/anstream-1.0.0.crate) = 824a212faf96e9acacdbd09febd34438f8f711fb84e09a8916013cd7815ca28d
@@ -327,5 +327,5 @@ SHA256 (rust/crates/zstd-safe-8.3.0.crate) = 5a9ea9cc2576c2fcc104e9cec04f46e3ede
 SIZE (rust/crates/zstd-safe-8.3.0.crate) = 52012
 SHA256 (rust/crates/zstd-sys-2.1.3+zstd.1.5.7.crate) = f729a06d0257428fd9d997ac8db7e1407bd0262ab016b085b36bc52957c0052d
 SIZE (rust/crates/zstd-sys-2.1.3+zstd.1.5.7.crate) = 786297
-SHA256 (yoonka-beamports-v1.2.0_GH0.tar.gz) = 9d9e3adc4c08462186fd26fc2d78218eadf79eb782efab7405a78780ca75ec45
-SIZE (yoonka-beamports-v1.2.0_GH0.tar.gz) = 104006
+SHA256 (yoonka-beamports-v2.0.0_GH0.tar.gz) = 381f2e2b72e5bd3d51fe11b1ee3612cae576e64aa30d44610dbbd27c015df3f8
+SIZE (yoonka-beamports-v2.0.0_GH0.tar.gz) = 146933

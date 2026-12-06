@@ -27,16 +27,21 @@ Overlay: https://github.com/yoonka/freebsd-ports-overlay
 Version
 -------
 
-1.2.0, from the tag v1.2.0 of beamports. beamports holds several
+2.0.0, from the tag v2.0.0 of beamports. beamports holds several
 programs and their Elixir clients, one directory each, and a tag
-releases all of them at one version. Its four ports (sysutils/knotify,
-databases/duckport, databases/oxiport, databases/tantiport) share the
-version and the source settings in Makefile.beamports, in this port's
-directory, and move to a new tag together. They fetch the same
-distfile, the whole repository (about 100 kB), and each builds in its
-own directory (WRKSRC_SUBDIR=${PORTNAME}); LICENSE_FILE is the
-repository's LICENSE one level up. knotify was a repository of its own up to
+releases all of them at one version. Its five ports (sysutils/knotify,
+databases/duckport, databases/oxiport, databases/tantiport,
+devel/beamports) share the version and the source settings in
+Makefile.beamports, in this port's directory, and move to a new tag
+together. They fetch the same distfile, the whole repository (about
+150 kB), and each builds in its own directory
+(WRKSRC_SUBDIR=${PORTNAME}); LICENSE_FILE is the repository's LICENSE
+one level up. knotify was a repository of its own up to
 v1.0.3, which had the JSON mode only.
+
+2.0.0 changed nothing in knotify but its version: the release moved
+the database programs to a new protocol, and the tag releases every
+program at one version. knotify's ETF mode keeps its own messages.
 
 What 1.2.0 changed for FreeBSD:
 
@@ -86,6 +91,15 @@ choice is commented out).
 
 Tested
 ------
+
+With 2.0.0 (the tag v2.0.0 of beamports), on FreeBSD 15.1 amd64 with
+lang/rust 1.99.1:
+
+- poudriere testport: build, stage-qa and check-plist clean; package,
+  install and deinstall pass.
+- `make test`: upstream's 12 unit tests and its 4 protocol tests pass;
+  knotify --version reports 2.0.0. The source is that of 1.2.0, so the
+  checks of both modes below were not repeated.
 
 With 1.2.0 (the tag v1.2.0 of beamports), on FreeBSD 15.1 amd64 with
 lang/rust 1.99.1:

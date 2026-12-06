@@ -1,0 +1,9 @@
+beamports drives, from a shell, a program that speaks the beamports
+protocol: Erlang terms in the external term format, each after a 4-byte
+length, as databases/duckport, databases/oxiport and databases/tantiport
+speak it when started with --etf.
+
+"beamports jsonl -- <program> [args]" starts the program, turns each JSON
+line it reads into a call, and writes the program's hello, state changes
+and replies as JSON lines, so that a program can be tried, scripted and
+debugged without an Erlang node.

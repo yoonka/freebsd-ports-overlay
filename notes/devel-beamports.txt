@@ -1,0 +1,71 @@
+devel/beamports: drive beamports protocol programs from a shell
+===============================================================
+
+New port. beamports (the beamports/ directory of
+https://github.com/yoonka/beamports, BSD-3-Clause) is a command line
+tool for programs that speak the beamports protocol: Erlang terms in
+the external term format, each after a 4-byte length ({packet, 4}), as
+databases/duckport, databases/oxiport and databases/tantiport speak it
+when started with --etf.
+
+    beamports jsonl -- <program> [args...]
+
+starts the program, turns each JSON line it reads into a call
+({"operation": ..., "payload": {...}}, with an optional "id"), or a
+cancel ({"cancel": <id>}), and writes each message the program sends
+as a JSON line: its hello and states, and each reply with the call's
+id and "ok", "fail" or "error". JSON numbers become integers or
+floats, strings binaries; a binary that is not UTF-8 is written as
+{"$base64": "..."} and read so. When the input ends, the program's
+input is closed, and the tool exits with the program's status.
+
+It makes the programs usable from a shell, in scripts and for
+debugging, without an Erlang node. Up to 1.2.0 the programs spoke JSON
+lines themselves (--jsonl); since 2.0.0 only this tool does.
+
+Overlay: https://github.com/yoonka/freebsd-ports-overlay
+(devel/beamports)
+
+
+Version
+-------
+
+2.0.0, from the tag v2.0.0 of beamports, the first release with the
+tool. beamports holds several programs and their Elixir clients, one
+directory each, and a tag releases all of them at one version. Its five
+ports (sysutils/knotify, databases/duckport, databases/oxiport,
+databases/tantiport, devel/beamports) share the version and the source
+settings in sysutils/knotify/Makefile.beamports and move to a new tag
+together. They fetch the same distfile, the whole repository (about
+150 kB), and each builds in its own directory
+(WRKSRC_SUBDIR=${PORTNAME}); LICENSE_FILE is the repository's LICENSE
+one level up.
+
+
+The port
+--------
+
+- USES=cargo. The tool's only dependency is the protocol's crate,
+  etf/ (beamports_etf), which it uses by path from the same distfile,
+  so there are no crates to fetch and no Makefile.crates.
+- Installs bin/beamports and, with DOCS, the repository's README.md,
+  which documents the protocol and the tool (the tool's directory has
+  no README of its own).
+- No patches.
+
+
+Tested
+------
+
+With 2.0.0 (the tag v2.0.0 of beamports), on FreeBSD 15.1 amd64 with
+lang/rust 1.99.1:
+
+- poudriere testport: build, stage-qa and check-plist clean; package,
+  install and deinstall pass.
+- `make test`: upstream's 3 tests pass; they drive the example program
+  echo, which cargo builds for them.
+- The binary built by the port drove duckport, oxiport and tantiport
+  2.0.0 (see their notes): calls, replies with typed values, declared
+  failures and errors. --version reports 2.0.0.
+
+Not tested: aarch64 and other architectures.
