@@ -25,21 +25,23 @@ require(path.join(dir, 'bun-ant-freebsd.cjs'));
 // isVmContextGlobal (since 2.1.319) is asked, through ?.(), only about an
 // object vm.isContext() does not recognise as a context's global; stock Bun's
 // isContext() does, which is checked below.
-// stringifyToBytes and stringifyToBytesFallbacks (since 2.1.330) serialise an
-// API request body straight to bytes. The bundle checks for both before use
-// and otherwise sends the body as it always has.
+// windowsFsAt (since 2.1.337) holds a ripgrep search's folder open for the
+// search server, and is reached only for a folder with a drive letter.
+// Bun.diff (since 2.1.337, not in any Bun release yet) is a fast path for the
+// line, hunk and word diffs; the bundle checks for it and otherwise uses its
+// own diff code, as before.
 const absent = new Set([
 	'ant.isVmContextGlobal',
 	'ant.memoryPressureLevel',
 	'ant.posixFsAt',
-	'ant.stringifyToBytes',
-	'ant.stringifyToBytesFallbacks',
 	'ant.ttyName',
 	'ant.windowsFolderSecurity',
+	'ant.windowsFsAt',
 	'ant.windowsProcessCreationTime',
 	'ant.windowsProcessList',
 	'ant.windowsSandboxDeniesArg',
 	'ant.withThreadWorkingDirectory',
+	'diff',
 ]);
 
 const ref = /(?<![\w$.])Bun\??\.([A-Za-z_$][\w$]*(?:\??\.[A-Za-z_$][\w$]*)?)/g;

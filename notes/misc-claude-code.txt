@@ -93,13 +93,19 @@ Changes relative to 275119
     this call recognises the context's global object, and its checks
     on values leaving the sandbox use the same test. Node's isContext()
     does not recognise that object; Bun's does, so the call is never
-    reached here. And since 2.1.330: Bun.ant.stringifyToBytes and
-    Bun.ant.stringifyToBytesFallbacks, which serialise an API request
-    body straight to bytes, sampled behind a feature flag and compared
-    against JSON.stringify(). The bundle checks for both before use and
-    otherwise sends the body as before.
+    reached here. And since 2.1.337: Bun.ant.windowsFsAt (reached
+    only for a folder with a drive letter: the ripgrep search server
+    holds a Windows search folder open with it) and Bun.diff, a fast
+    path for the line, hunk and word diffs that no Bun release has yet.
+    The bundle checks for Bun.diff and otherwise uses its own diff code,
+    as before; checked by calling the three diff functions of the
+    bundle's chunk on stock Bun 1.4.5, and the theme picker's diff
+    preview shows the word-level highlight.
   - Bun.FetchSession and Bun.unsafe.setJITPolicy were on that list too,
     until stock Bun gained both in 1.4.3; the bundle uses them since.
+    So were Bun.ant.stringifyToBytes and stringifyToBytesFallbacks
+    (2.1.330 only: an API request body serialised straight to bytes,
+    feature-detected), until the bundle stopped using them.
 
 - New files/check-bun-api.js, run in post-install against the staged
   tree: it lists every Bun.* API the bundle references and fails the
@@ -109,9 +115,10 @@ Changes relative to 275119
   Bun.FetchSession, new in 2.1.283, Bun.ant.windowsSandboxDeniesArg,
   new in 2.1.301, the six Bun.ant APIs above that are new in 2.1.316,
   Bun.ant.withThreadWorkingDirectory, new in 2.1.317,
-  Bun.ant.isVmContextGlobal, new in 2.1.319, and
+  Bun.ant.isVmContextGlobal, new in 2.1.319,
   Bun.ant.stringifyToBytes and stringifyToBytesFallbacks, new in
-  2.1.330. While the bundle uses
+  2.1.330, and Bun.ant.windowsFsAt and Bun.diff, new in 2.1.337.
+  While the bundle uses
   isVmContextGlobal, it also fails the build if vm.isContext() stops
   recognising a context's global object: without one or the other,
   the workflow and JavaScript tools would fail at run time with
@@ -235,6 +242,25 @@ Changes relative to 275119
   embedded Bun is now 1.4.6 (358d8293c), a version upstream has not
   released yet.
 
+- Updated to 2.1.337: five new Bun APIs. Bun.peek, Bun.peek.status and
+  Bun.stdin.text are in stock Bun 1.4.5; Bun.ant.windowsFsAt and
+  Bun.diff are not, and check-bun-api.js's known-absent list gained
+  both (see above). The list lost stringifyToBytes and
+  stringifyToBytesFallbacks, which 2.1.337 does not use either
+  (check-bun-api.js: 60 APIs, all there). The rm guard's template now
+  ships as rm-stand-in-<hash>.sh.zst, read by the bundle's own asset
+  reader (read, zstd-decompressed, decoded as UTF-8) instead of
+  import.meta.require, so the text-asset hook is not involved; the
+  template loads as the script. post-install lists .sh.zst with the
+  other content-hashed files, which is what check-plist caught.
+  pkg-plist lost mermaid.min.js: diagrams are no longer rendered from a
+  local copy, and the bundle only names /_runtime/mermaid-11.16.1.min.js
+  for the page that shows them. The clawgod pin unchanged. The runner still starts its copies of claude from
+  process.execPath; plugin eval now does it through a helper of its
+  own that returns process.execPath and process.argv[1], not through
+  the common self-spawn helper, so it still bypasses the wrapper. The
+  embedded Bun is 1.4.6 (1ed812db0), still unreleased.
+
 
 Fixes that also apply to 275119
 -------------------------------
@@ -293,7 +319,9 @@ above): testport and the TUI, in poudriere's jail left running by
 testport -I; 2.1.332 on Bun 1.4.5: testport and the TUI, from the
 package extracted into a temporary directory (see "Smoke test" in
 notes/misc-claude-code-updates.txt), and Bun.shrink called on Bun
-1.4.5. Without network the first start stops at "Unable to connect to
+1.4.5; 2.1.337 on Bun 1.4.5: testport and the TUI, from the staged
+tree copied into a temporary directory the same way, and the bundle's
+diff functions without Bun.diff. Without network the first start stops at "Unable to connect to
 Anthropic services" before the theme picker, so run it where DNS
 works):
 
@@ -352,7 +380,7 @@ Open issues and not tested
   `<execPath> --claude-in-chrome-mcp` without the path to cli, which
   both bun and node reject.
 - Version skew: the bundle is built against Anthropic's Bun (1.4.6 plus
-  private APIs, as embedded in 2.1.332) and runs here on upstream 1.4.5,
+  private APIs, as embedded in 2.1.337) and runs here on upstream 1.4.5,
   the latest release, one behind it. check-bun-api.js
   catches missing APIs, not behavioural differences. clawgod's
   CellSegmenter tracks a reverse-engineered contract; if the renderer

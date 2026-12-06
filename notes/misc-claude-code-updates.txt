@@ -78,7 +78,10 @@ What to do when a step fails:
                                    uses it as text (as the rm stand-in
                                    .sh of 2.1.330), also add its
                                    extension to the text-asset hook in
-                                   bun-ant-freebsd.cjs.
+                                   bun-ant-freebsd.cjs. A .zst file goes
+                                   through the bundle's own asset reader
+                                   (the .sh.zst of 2.1.337) and needs no
+                                   hook.
   smoke test: blank TUI            Bun.ant.CellSegmenter contract changed:
                                    look for a newer clawgod commit touching
                                    src/shared/bun-ant-shim.cjs, move
@@ -128,9 +131,11 @@ A Bun update
    check-bun-api.js against the new bun, and the smoke test checks the
    renderer. Poudriere should rebuild claude-code on its own, because
    the dependency's version changed; check that it does.
-4. Check whether an API on the known-absent list (FetchSession,
-   unsafe.setJITPolicy, ant.memoryPressureLevel) is now provided, and
-   drop it from the list if so.
+4. Check whether an API on the known-absent list is now provided, and
+   drop it from the list if so (FetchSession and unsafe.setJITPolicy
+   went this way with 1.4.3). The one stock Bun is likely to gain is
+   Bun.diff (used since 2.1.337, feature-detected); the Bun.ant ones
+   are Anthropic's own.
 
 
 Other things to watch
