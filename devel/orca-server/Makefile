@@ -1,5 +1,5 @@
 PORTNAME=	orca-server
-DISTVERSION=	1.4.282
+DISTVERSION=	1.4.292
 CATEGORIES=	devel
 MASTER_SITES=	https://github.com/stablyai/orca/releases/download/v${DISTVERSION}/:server \
 		https://registry.npmjs.org/node-pty/-/:pty \

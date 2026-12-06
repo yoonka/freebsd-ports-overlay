@@ -83,8 +83,18 @@ scripts/post-extract:
   deploys to remote hosts) and the renderer's web build from the .deb;
 - installs the template without its per-platform parts (targets/), its
   manifest and its ripgrep licences, and the web client under web/;
+- puts back the template's common files that the .deb keeps outside it.
+  Since 1.4.292 (template schema 5) the .deb ships the files that the
+  desktop app has too only once: node-pty's JavaScript and
+  emojibase-data under resources/node_modules, and the mobile web bundle
+  under resources/app.asar.unpacked/out/mobile-web. The manifest's
+  packagedCommonPaths maps each to its place under resources/, which is
+  how the desktop app's deploy code (in orcad-server.js) resolves them.
+  Each file is checked against the manifest's commonSha256 entry. The
+  .deb shrank from 226 to 200 MB with this;
 - fails the build if any of its assumptions changes:
-  - the template schema (4);
+  - the template schema (5), and packagedCommonPaths pointing anywhere
+    but those two places;
   - out/package.json's version against DISTVERSION;
   - the .deb's node-pty version against NODE_PTY_VERSION;
   - the list of per-platform files in targets/linux-x64-glibc, where a
@@ -319,6 +329,40 @@ enough; keep the desktop clients on a close version.
 
 Tested
 ------
+
+With 1.4.292, on FreeBSD 15.1 amd64 with www/node24 24.22.3:
+
+- node-pty 1.1.0 and its patch, @parcel/watcher 2.5.6, node-addon-api
+  7.1.1, journal-file-lock's source and the LICENSE are the same as in
+  1.4.282. The patch's SHA-256 matches the one find-new-version printed,
+  and the .deb's GitHub's digest. provider-exec.c changed in its macOS
+  branch only (a process tagged as Orca's but run as another app's
+  launchd job is no longer reaped); the stub patch still applies.
+- The template moved to schema 5 (packagedCommonPaths, see
+  scripts/post-extract above): the first testport stopped in
+  post-extract, as it should. With post-extract taught the new layout,
+  the server tree is the same as before apart from three new workers
+  (codex-account-copies, codex-history-disk-usage and
+  codex-rollout-history-references, plain JavaScript), which pkg-plist
+  now lists.
+- poudriere testport: build, stage-qa and check-plist clean; package,
+  install and deinstall pass. check-ps-calls.cjs: 59 ps column lists
+  (62 in 1.4.282), all rewritten.
+- In the testport jail (poudriere testport -I, which shares the host's
+  network), from the package and its run dependencies, orcad bound to
+  127.0.0.1:
+  - service start: daemon(8) as root, orcad and its terminal daemon as
+    orca; "Orca server ready" and "Terminal daemon: live -- PTY self-test
+    passed (pty-spawn: healthy); terminals survive an orcad restart:
+    yes".
+  - `service orca_ide pair` prints both links; the web client's
+    web-index.html is served.
+  - CLI: `status` (runtime ready, connected), `repo add`, `terminal
+    create` with a command that starts a background job, `terminal read`
+    (the shell's output came back), and `terminal close`, which killed
+    the job.
+  - `service orca_ide stop` left no orcad, node or daemon(8) behind; the
+    log has no errors.
 
 With 1.4.282, on FreeBSD 15.1 amd64 with www/node24 24.22.3:
 
@@ -575,6 +619,13 @@ Open issues
 - The pairing links in the log: the log is 0600 and owned by root, and
   links are only written by `service orca_ide pair` or with
   orca_ide_pairing=YES.
+- Upstream is preparing another template layout. 1.4.292's orcad
+  already accepts manifests of schema 6, which go with
+  `"runtime": "standalone-bun"` and target aliases, and target entries
+  that name a browser to deploy (browserName, packagedBrowser). Its .deb
+  uses neither. A release whose server runs on a standalone Bun instead
+  of Node would need the port's approach re-checked; post-extract stops
+  at any schema but 5.
 - Worth sending upstream: the ps -o fix, a FreeBSD machine and boot
   identity (kern.hostuuid, kern.boottime), journal-file-lock's FreeBSD
   branch, provider-exec's missing probe_known_members() stub, and

@@ -12,7 +12,13 @@
 # journal-file-lock, ripgrep, and two marker files that name the Node binary
 # upstream pins. None of them is used. The addons and helpers are built in
 # this port, rg comes from textproc/ripgrep, and without the markers orcad
-# runs on www/node24 instead of a pinned Node.
+# runs on www/node24 instead of a pinned Node. Since 1.4.292 (template schema
+# 5) the .deb ships some of the template's common files only once, where the
+# desktop app has them too: node-pty's JavaScript and emojibase-data under
+# resources/node_modules, and the mobile web bundle under the renderer's
+# resources/app.asar.unpacked/out. The manifest's packagedCommonPaths maps
+# each of them to its place under resources/, and they are put back into the
+# server from there, as the desktop app does when it deploys the template.
 #
 # Every assumption about the layout is checked, and a mismatch is fatal, so
 # that a release which changes it stops the build instead of producing a
@@ -44,25 +50,51 @@ payload=$(tar -tf "$deb" | grep '^data\.tar' || :)
 [ -n "$payload" ] || fail "no data.tar.* member in $deb"
 tar -xf "$deb" -C "$debdir" "$payload"
 tar -xf "$debdir/$payload" -C "$debdir" "./$template" "./$renderer"
-rm -f "$debdir/$payload"
 
 [ -f "$debdir/$template/orcad.js" ] || fail "no orcad.js in $template"
 [ -f "$debdir/$renderer/web-index.html" ] || fail "no web-index.html in $renderer"
 
-# The template manifest's schema: version 4 has the layout described above.
-grep -Eq '"schemaVersion": *4[,}]' "$debdir/$template/orcad-template.json" ||
-    fail "orcad-template.json is not schemaVersion 4; re-check the template layout"
+# The template manifest's schema: version 5 has the layout described above.
+manifest=$debdir/$template/orcad-template.json
+grep -Eq '"schemaVersion": *5[,}]' "$manifest" ||
+    fail "orcad-template.json is not schemaVersion 5; re-check the template layout"
 
-# The release the .deb says it is, and the node-pty its JavaScript belongs
-# to (the patch fetched for the addon is for that version).
-version_of() {
-	sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' "$1" | head -n 1
+# One of the manifest's objects of strings, as "<key> <value>" lines. The
+# manifest is pretty-printed, one entry a line, and there is no JSON tool
+# before the build dependencies are installed.
+manifest_object() {
+	awk -v start="  \"$1\": {" '
+		$0 == start { found = 1; next }
+		found && /^  }/ { exit }
+		found {
+			line = $0
+			sub(/^ *"/, "", line)
+			sub(/",?$/, "", line)
+			n = index(line, "\": \"")
+			key = substr(line, 1, n - 1)
+			value = substr(line, n + 4)
+			if (n == 0 || key ~ /[ "]/ || value ~ /[ "]/) {
+				print "unexpected line: " $0 > "/dev/stderr"
+				exit 1
+			}
+			print key, value
+		}' "$manifest"
 }
-v=$(version_of "$debdir/$template/out/package.json")
-[ "$v" = "$DISTVERSION" ] || fail "out/package.json says $v, expected $DISTVERSION"
-v=$(version_of "$debdir/$template/node_modules/node-pty/package.json")
-[ "$v" = "$NODE_PTY_VERSION" ] ||
-    fail "the .deb ships node-pty $v but NODE_PTY_VERSION is $NODE_PTY_VERSION"
+manifest_object packagedCommonPaths > "$debdir/packaged"
+manifest_object commonSha256 > "$debdir/common-sha256"
+[ -s "$debdir/packaged" ] || fail "orcad-template.json has no packagedCommonPaths"
+
+# The common files kept outside the template, from the two places known to
+# hold them; anywhere else would need checking.
+while read -r path from; do
+	case $from in
+	node_modules/*|app.asar.unpacked/out/mobile-web/*) ;;
+	*) fail "packagedCommonPaths takes $path from $from; re-check the layout" ;;
+	esac
+	echo "./$resources/$from"
+done < "$debdir/packaged" > "$debdir/packaged-members"
+tar -xf "$debdir/$payload" -C "$debdir" -T "$debdir/packaged-members"
+rm -f "$debdir/$payload"
 
 # The only per-platform files the port knows how to replace: the markers,
 # the two addons, and the two helper programs (orca-provider-exec and
@@ -90,6 +122,32 @@ mkdir -p "$APPSRC"
 (cd "$debdir/$template" && tar -cf - --exclude ./targets \
     --exclude ./orcad-template.json --exclude ./ripgrep .) |
     (cd "$APPSRC" && tar -xf -)
+
+# The common files kept outside the template, each checked against the
+# manifest's SHA-256.
+while read -r path from; do
+	sum=$(awk -v p="$path" '$1 == p { print $2 }' "$debdir/common-sha256")
+	[ -n "$sum" ] || fail "commonSha256 has no entry for $path"
+	[ -f "$debdir/$resources/$from" ] || fail "no $resources/$from in the .deb"
+	[ "$(sha256 -q "$debdir/$resources/$from")" = "$sum" ] ||
+	    fail "$resources/$from does not have the SHA-256 the manifest gives $path"
+	[ ! -e "$APPSRC/$path" ] || fail "$path is both in the template and in packagedCommonPaths"
+	case $path in
+	*/*) mkdir -p "$APPSRC/${path%/*}" ;;
+	esac
+	cp "$debdir/$resources/$from" "$APPSRC/$path"
+done < "$debdir/packaged"
+
+# The release the .deb says it is, and the node-pty its JavaScript belongs
+# to (the patch fetched for the addon is for that version).
+version_of() {
+	sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' "$1" | head -n 1
+}
+v=$(version_of "$APPSRC/out/package.json")
+[ "$v" = "$DISTVERSION" ] || fail "out/package.json says $v, expected $DISTVERSION"
+v=$(version_of "$APPSRC/node_modules/node-pty/package.json")
+[ "$v" = "$NODE_PTY_VERSION" ] ||
+    fail "the .deb ships node-pty $v but NODE_PTY_VERSION is $NODE_PTY_VERSION"
 
 # The browser client, served by orcad from --web-client-root.
 mkdir -p "$APPSRC/web"

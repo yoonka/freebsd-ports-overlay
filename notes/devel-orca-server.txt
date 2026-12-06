@@ -154,6 +154,35 @@ shared files stay in step.
 Tested
 ------
 
+With 1.4.292, on FreeBSD 15.1 amd64 with www/node24 24.22.3:
+
+- node-pty 1.1.0 and its patch, @parcel/watcher 2.5.6, node-addon-api
+  7.1.1 and journal-file-lock's source are the same as in 1.4.282;
+  provider-exec.c changed in its macOS branch only (see
+  devel/orca-ide's notes). The tarball's and the patch's SHA-256 match
+  those find-new-version printed. The tarball's layout is unchanged (the
+  .deb's template moved to schema 5, which only devel/orca-ide reads).
+- poudriere testport: the first run stopped in check-plist at three new
+  workers (codex-account-copies, codex-history-disk-usage and
+  codex-rollout-history-references, plain JavaScript), which pkg-plist
+  now lists. Then build, stage-qa and check-plist clean; package,
+  install and deinstall pass. check-ps-calls.cjs: 59 ps column lists,
+  all rewritten.
+- In the testport jail (poudriere testport -I, which shares the host's
+  network), from the package and its run dependencies, orcad bound to
+  127.0.0.1:
+  - service start: daemon(8) as root, orcad and its terminal daemon as
+    orca; "Orca server ready" and "Terminal daemon: live -- PTY
+    self-test passed (pty-spawn: healthy); terminals survive an orcad
+    restart: yes".
+  - `service orca_server pair` prints the pairing link.
+  - CLI: `status` (runtime ready, connected), `repo add`, `terminal
+    create` with a command that starts a background job, `terminal
+    read` (the shell's output came back), and `terminal close`, which
+    killed the job.
+  - `service orca_server stop` left no orcad, node or daemon(8) behind;
+    the log has no errors.
+
 With 1.4.282, on FreeBSD 15.1 amd64 with www/node24 24.22.3:
 
 - Only the server tarball changed: node-pty 1.1.0 and its patch,

@@ -4,7 +4,10 @@ lib/orca-ide/bin/orca-provider-exec
 lib/orca-ide/bots-db-worker-entry.js
 lib/orca-ide/claude-conversation-fork-worker-entry.js
 lib/orca-ide/claude-profile-setup-worker-entry.js
+lib/orca-ide/codex-account-copies-worker-entry.js
+lib/orca-ide/codex-history-disk-usage-worker-entry.js
 lib/orca-ide/codex-project-trust-worker-entry.js
+lib/orca-ide/codex-rollout-history-references-worker-entry.js
 lib/orca-ide/command-path-directory-worker-entry.js
 lib/orca-ide/computer-sidecar.js
 lib/orca-ide/computer-use-linux/runtime.py
