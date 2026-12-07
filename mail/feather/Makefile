@@ -1,6 +1,6 @@
 PORTNAME=	feather
 DISTVERSIONPREFIX=	v
-DISTVERSION=	1.2.2
+DISTVERSION=	1.2.3
 CATEGORIES=	mail
 
 MAINTAINER=	nguthiruedwin@gmail.com
@@ -196,7 +196,13 @@ post-install:
 # cannot hardcode them in pkg-plist.
 post-stage:
 	@cd ${STAGEDIR}${PREFIX} && \
-		${FIND} feather -not -type d | ${SORT} >> ${TMPPLIST}
+		${FIND} feather -not -type d -not -path feather/releases/COOKIE | \
+		${SORT} >> ${TMPPLIST}
+# The release cookie (one per build). The release script reads it as
+# feather_user; with the rc script's default feather_distribution="none" it
+# isn't used, and with distribution on it lets anyone who has it run code
+# as feather_user, so no other account may read it.
+	@${ECHO_CMD} "@(root,${GROUPS},0440) feather/releases/COOKIE" >> ${TMPPLIST}
 	@cd ${STAGEDIR}${PREFIX} && \
 		${FIND} feather -type d -depth | ${SED} 's/^/@dir /' >> ${TMPPLIST}
 

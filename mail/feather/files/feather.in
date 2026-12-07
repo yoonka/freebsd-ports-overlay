@@ -23,10 +23,22 @@
 #                        critical, error, warning, notice, info or debug
 #                        (default: feather's, info). log_level in server.exs
 #                        overrides it.
-# feather_node (str):    Erlang release short node name (default: feather).
-#                        The release runs as a hidden sname node so the
-#                        pid/stop/remote subcommands work without requiring a
-#                        fully-resolvable hostname.
+# feather_distribution (str): Erlang distribution: none (default), sname or
+#                        name. feather is a single node and doesn't use it.
+#                        With sname or name, epmd (port 4369) and the BEAM's
+#                        distribution port listen on every address, and
+#                        anyone who has the release cookie (it is in
+#                        %%PREFIX%%/feather/releases/COOKIE and on the BEAM's
+#                        command line, which ps shows) can run code as
+#                        feather_user. The release's remote, rpc and pid
+#                        commands need it.
+# feather_node (str):    Node name with feather_distribution sname or name
+#                        (default: feather).
+#
+# stop sends SIGTERM, on which the BEAM shuts down cleanly, and stop and
+# status find the BEAM through daemon(8)'s pidfile. Neither needs the
+# distribution, so they also work on a version that a package upgrade has
+# just replaced (each build has its own cookie).
 #
 # The console log (console.log in feather_log) is rotated by newsyslog:
 # %%PREFIX%%/etc/newsyslog.conf.d/feather.conf.
@@ -45,12 +57,14 @@ load_rc_config $name
 : ${feather_config:="%%ETCDIR%%"}
 : ${feather_log:="%%FEATHER_LOGDIR%%"}
 : ${feather_log_level:=""}
+: ${feather_distribution:="none"}
 : ${feather_node:="feather"}
 
 feather_home="%%PREFIX%%/feather"
 feather_bin="${feather_home}/bin/${name}"
-# pidfile is the release's process; daemon's own pidfile is what newsyslog
-# signals to make daemon reopen console.log (-H).
+# pidfile is the BEAM's: daemon's child execs into beam.smp. daemon's own
+# pidfile is what newsyslog signals to make daemon reopen console.log (-H).
+# daemon removes both when the BEAM exits.
 pidfile="/var/run/${name}.pid"
 supervisor_pidfile="/var/run/${name}_daemon.pid"
 
@@ -59,24 +73,38 @@ start_precmd="${name}_precmd"
 stop_cmd="${name}_stop"
 status_cmd="${name}_status"
 
-# Environment shared by every release invocation, for env -S, which honours
-# the quotes. RELEASE_TMP must be writable by feather_user; HOME lets the
-# BEAM/erl_call find its cookie under the home. env(1) sets it as daemon's
+# Environment for the release, for env -S, which honours the quotes.
+# RELEASE_TMP must be writable by feather_user. env(1) sets it as daemon's
 # child, because daemon -u resets HOME, USER and SHELL.
 feather_env()
 {
 	echo "HOME=${feather_home}" \
 		"LANG=en_US.UTF-8" \
-		"RELEASE_DISTRIBUTION=sname" \
+		"RELEASE_DISTRIBUTION=${feather_distribution}" \
 		"RELEASE_NODE=${feather_node}" \
 		"RELEASE_TMP=${feather_home}/tmp" \
 		"FEATHER_CONFIG_FOLDER=${feather_config}" \
 		${feather_log_level:+"FEATHER_LOG_LEVEL=${feather_log_level}"}
 }
 
-feather_running()
+# Prints the pid of the running BEAM.
+feather_pid()
 {
-	env -S "$(feather_env)" "${feather_bin}" pid >/dev/null 2>&1
+	local _pid
+
+	# Not read(1): daemon writes the pid without a newline, and read then
+	# fails although it got the pid.
+	_pid=$(cat "${pidfile}" 2>/dev/null) || return 1
+	[ "$(ps -o comm= -p "${_pid}" 2>/dev/null)" = "beam.smp" ] || return 1
+	echo "${_pid}"
+}
+
+# Whether the BEAM with pid $1 listens on a TCP port: feather is up. Without
+# the distribution, its only listening sockets are feather's own.
+feather_listening()
+{
+	sockstat -l -P tcp 2>/dev/null |
+	    awk -v pid="$1" '$3 == pid { found = 1 } END { exit !found }'
 }
 
 # A user other than root may bind ports below 1024 only when
@@ -104,8 +132,10 @@ feather_precmd()
 
 feather_start()
 {
-	if feather_running; then
-		echo "${name} is already running."
+	local _i _pid
+
+	if _pid=$(feather_pid); then
+		echo "${name} is already running (pid ${_pid})."
 		return 0
 	fi
 
@@ -116,8 +146,8 @@ feather_start()
 	# daemon(8) forks the BEAM into the background, tracks its pid, redirects
 	# stdio to console.log and (when feather_user != root) drops privileges
 	# for the child; daemon itself stays root, so on SIGHUP from newsyslog it
-	# can reopen console.log (-H). We run `feather start` so the node stays a
-	# normal child that `feather stop` can shut down cleanly via RPC.
+	# can reopen console.log (-H). `feather start` (not `daemon`) keeps the
+	# BEAM daemon's child, so the pidfile names it.
 	/usr/sbin/daemon \
 		-f \
 		-p "${pidfile}" \
@@ -129,12 +159,14 @@ feather_start()
 
 	_i=0
 	while [ $_i -lt 30 ]; do
-		if feather_running; then
+		sleep 1
+		_i=$((_i + 1))
+		if _pid=$(feather_pid) && feather_listening "${_pid}"; then
 			echo "${name} started."
 			return 0
 		fi
-		sleep 1
-		_i=$((_i + 1))
+		# daemon exits, and removes its pidfile, when the BEAM does.
+		[ $_i -ge 3 ] && [ ! -e "${supervisor_pidfile}" ] && break
 	done
 
 	echo "${name} failed to start. Last lines from console log:"
@@ -144,36 +176,35 @@ feather_start()
 
 feather_stop()
 {
-	if ! feather_running; then
+	local _i _pid
+
+	# No pidfile to clean up: daemon removes it when the BEAM exits.
+	if ! _pid=$(feather_pid); then
 		echo "${name} is not running."
-		rm -f "${pidfile}"
 		return 0
 	fi
 
 	echo "Stopping ${name}."
-	env -S "$(feather_env)" "${feather_bin}" stop 2>/dev/null || true
-
+	kill -TERM "${_pid}"
 	_i=0
-	while [ $_i -lt 20 ]; do
-		if ! feather_running; then
-			rm -f "${pidfile}"
-			echo "${name} stopped."
-			return 0
+	while kill -0 "${_pid}" 2>/dev/null; do
+		if [ $_i -ge 30 ]; then
+			echo "${name} did not stop within 30s; sending KILL to pid ${_pid}."
+			kill -KILL "${_pid}" 2>/dev/null
+			break
 		fi
 		sleep 1
 		_i=$((_i + 1))
 	done
-
-	echo "${name} did not stop within 20s; sending TERM to pid $(cat "${pidfile}" 2>/dev/null)."
-	[ -f "${pidfile}" ] && kill -TERM "$(cat "${pidfile}")" 2>/dev/null
-	sleep 2
-	rm -f "${pidfile}"
+	echo "${name} stopped."
 }
 
 feather_status()
 {
-	if feather_running; then
-		echo "${name} is running (pid $(env -S "$(feather_env)" "${feather_bin}" pid 2>/dev/null))."
+	local _pid
+
+	if _pid=$(feather_pid); then
+		echo "${name} is running (pid ${_pid})."
 	else
 		echo "${name} is not running."
 		return 1

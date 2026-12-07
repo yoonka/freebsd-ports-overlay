@@ -57,6 +57,28 @@ Feather Mail has been installed to %%PREFIX%%/feather.
 EOM
 },
 { type: upgrade
+  maximum_version: "1.2.3"
+  message: <<EOM
+feather 1.2.3's rc script runs the release without Erlang distribution
+(feather_distribution="none" in rc.conf): no epmd, no distribution port.
+Earlier versions had epmd (port 4369) and a distribution port listening on
+every address, and the release cookie, which lets anyone who has it run
+code as feather_user there, was readable by every account (in
+%%PREFIX%%/feather/releases/COOKIE, now 0440 root:%%FEATHER_GROUP%%, and on
+the BEAM's command line).
+
+- "service feather restart" works for this upgrade: stop finds the running
+  version through its pidfile and stops it with SIGTERM, which no longer
+  needs the release cookie.
+- An epmd that an earlier version started keeps running. Stop it unless
+  another Erlang node uses it (pkill -x epmd, inside the jail when feather
+  runs in one).
+- The release's remote, rpc and pid commands need the distribution:
+  feather_distribution="sname". epmd and the distribution port then
+  listen again, and the cookie is on the BEAM's command line.
+EOM
+},
+{ type: upgrade
   maximum_version: "1.2.0"
   message: <<EOM
 feather 1.2.0 changes behaviour; check your configuration:
