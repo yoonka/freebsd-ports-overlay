@@ -1,6 +1,6 @@
 PORTNAME=	feather
 DISTVERSIONPREFIX=	v
-DISTVERSION=	1.2.3
+DISTVERSION=	1.2.4
 CATEGORIES=	mail
 
 MAINTAINER=	nguthiruedwin@gmail.com
