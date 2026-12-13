@@ -8,6 +8,55 @@ covers what an update involves and what to watch. AGENTS.md at the top
 of the overlay has the short version.
 
 
+Releases from 2.1.339 on: no JavaScript
+---------------------------------------
+
+2.1.337 is the last release this port can package. From 2.1.339 on
+(2.1.338 was never published) Anthropic compiles the application ahead
+of time to machine code for each platform's processor. The binary still
+holds Bun's runtime, but the blob in its .bun section (header BUNAOT01)
+has empty JavaScript entries without bytecode, and the chunk-*.js files
+are gone. There is nothing left to extract and run on stock Bun, and
+the build stops in post-extract, at the grep/find gate check.
+
+Check a release before bumping. Every JavaScript module starts with the
+// @bun pragma, so
+
+    tar -xOf claude-code-linux-x64-<version>.tgz package/claude | grep -a -c '// @bun'
+
+prints thousands for a release with JavaScript (4,242 for 2.1.337) and a
+handful for a compiled one (7 for 2.1.346). BUNAOT01 doesn't tell them
+apart: the Bun 1.4.6 runtime names it in both.
+
+Why the compiled program can't run on FreeBSD's Bun: it makes no system
+calls and reaches the runtime only through a context pointer and a table
+of runtime functions, but it assumes one build's internals (the table,
+object layouts, how the garbage collector finds pointers). That build,
+Bun 1.4.6+61d735301, isn't public. Bun's compiler itself is (src/aot in
+Bun's main branch, the 1.5.0 canaries), and the open pull request
+oven-sh/bun#50557 separates program and runtime (--no-compile-runtime,
+--aot-program-file), but any other build of Bun refuses a program file.
+
+What is left:
+
+- The Linux build under the Linuxulator. It links only glibc
+  (GLIBC_2.26 or older). With linux_base's full tree, a Linux process
+  finds the Linux /bin/sh, env, ls and the rest first, and creates files
+  under /compat/linux wherever the directory exists there (tmp, var/tmp,
+  etc, root), so Claude's shell, tools and files end up on the Linux
+  side. An emulation tree that holds only glibc's loader and libraries,
+  with linprocfs and linsysfs mounted, leaves everything else to FreeBSD
+  (compat.linux.emul_path, or a jail's own /compat/linux). FreeBSD 15.1
+  also needs the fix for bug 298878 (epoll_pwait with a signal mask;
+  Claude freezes after its first garbage collections), which is in
+  15.2-RELEASE and stable/15. Claude's Bash sandbox (bubblewrap, user
+  namespaces) can't work there.
+- The macOS build: FreeBSD would need a Mach-O loader and replacements
+  for libSystem (Mach thread, exception and memory calls included), ICU
+  and libc++. Not practical.
+- Staying at 2.1.337.
+
+
 How often things change
 -----------------------
 
@@ -30,6 +79,8 @@ A Claude Code update, step by step
    the Makefile) fetches downloads.claude.ai/claude-code-releases/latest
    and rewrites DISTVERSION. For the stable channel, fetch
    .../claude-code-releases/stable instead. Remove any PORTREVISION.
+   Then check that the release still has JavaScript (see "Releases from
+   2.1.339 on"); if it doesn't, put DISTVERSION back.
 2. `make makesum`: fetches the npm tarball (about 108 MB) into DISTDIR
    and rewrites distinfo.
 3. `poudriere testport ... misc/claude-code`, with the jail, tree, set
@@ -57,7 +108,10 @@ What to do when a step fails:
   -------------------------------  -----------------------------------------
   post-extract: gate               Upstream changed the shell-search gate.
                                    Check whether bash's grep/find still get
-                                   argv[0] shims; adjust the pattern.
+                                   argv[0] shims; adjust the pattern. From
+                                   2.1.339 on it fails because there is no
+                                   JavaScript at all: see "Releases from
+                                   2.1.339 on".
   post-extract: hooks module       Upstream changed how built-in plugins get
   helper                           their hooks module; check that they still
                                    load (debug log: "hooks module ...@builtin

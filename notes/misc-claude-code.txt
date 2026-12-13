@@ -261,6 +261,12 @@ Changes relative to 275119
   the common self-spawn helper, so it still bypasses the wrapper. The
   embedded Bun is 1.4.6 (1ed812db0), still unreleased.
 
+- 2.1.339 and later can't be packaged this way: they ship the
+  application compiled ahead of time to machine code, without
+  JavaScript. The port stays at 2.1.337. misc-claude-code-updates.txt,
+  "Releases from 2.1.339 on", says how to check a release and what is
+  left.
+
 
 Fixes that also apply to 275119
 -------------------------------

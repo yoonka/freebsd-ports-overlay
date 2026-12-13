@@ -42,7 +42,7 @@ committing.
 | databases/oxigraph | github.com/oxigraph/oxigraph | cargo, 3 git submodules via GH_TUPLE |
 | lang/bun | github.com/oven-sh/bun releases | official FreeBSD binaries, no build |
 | mail/feather | github.com/yoonka/feather | mix release; Hex deps vendored in a fetch hook |
-| misc/claude-code | npm @anthropic-ai/claude-code-linux-x64 | JS unpacked from the Linux binary, run on lang/bun |
+| misc/claude-code | npm @anthropic-ai/claude-code-linux-x64 | JS unpacked from the Linux binary, run on lang/bun; stays at 2.1.337, the last release with JS |
 | security/zitadel | github.com/zitadel/zitadel | Go + pnpm/Angular console; buf and pnpm caches in fetch hooks |
 | net/livekit-server | github.com/livekit/livekit | Go modules, CGO off |
 | multimedia/livekit-ingress | github.com/livekit/ingress | Go modules + CGO GStreamer |
@@ -153,6 +153,12 @@ tree is updated: upstream has taken numbers we used before.
    runs against it.
 
 ### misc/claude-code
+
+From 2.1.339 on, releases carry no JavaScript: Anthropic compiles the
+application ahead of time to machine code, so there is nothing for this
+port to unpack, and it stays at 2.1.337. Don't bump it unless a release
+has JavaScript again; "Releases from 2.1.339 on" in
+`notes/misc-claude-code-updates.txt` says how to check, and what is left.
 
 `notes/misc-claude-code-updates.txt` has the full procedure and a
 failure table. In short:
