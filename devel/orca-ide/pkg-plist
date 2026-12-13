@@ -1,7 +1,9 @@
 bin/orca-ide
 lib/orca-ide/agent-identity-worker-entry.js
 lib/orca-ide/bin/orca-provider-exec
+lib/orca-ide/bin/orca-terminal-host
 lib/orca-ide/bots-db-worker-entry.js
+lib/orca-ide/browser-cookie-source-sites-worker-entry.js
 lib/orca-ide/claude-conversation-fork-worker-entry.js
 lib/orca-ide/claude-profile-setup-worker-entry.js
 lib/orca-ide/codex-account-copies-worker-entry.js
@@ -15,12 +17,12 @@ lib/orca-ide/computer-use-windows/runtime.ps1
 lib/orca-ide/daemon-entry.js
 lib/orca-ide/foreign-sqlite-reader-entry.js
 lib/orca-ide/freebsd-compat.cjs
+lib/orca-ide/github-cache-writer-worker-entry.js
 lib/orca-ide/google-pdf-text-worker-entry.js
 lib/orca-ide/journal-sql-reader-entry.js
 lib/orca-ide/journal-sql-worker-entry.js
 lib/orca-ide/native-chat-visuals/.claude-plugin/plugin.json
 lib/orca-ide/native-chat-visuals/skills/orca-chat-visuals/SKILL.md
-lib/orca-ide/node_modules/@linear/sdk/index.js
 lib/orca-ide/node_modules/@parcel/watcher/index.js
 lib/orca-ide/node_modules/@parcel/watcher/watcher.node
 lib/orca-ide/node_modules/emojibase-data/en/shortcodes/emojibase.json
@@ -59,4 +61,5 @@ lib/orca-ide/session-search-worker-entry.js
 lib/orca-ide/stt-worker.js
 lib/orca-ide/usage-scan-worker-entry.js
 lib/orca-ide/worker-thread-child-process-entry.js
+lib/orca-ide/workspace-space-scan-worker-entry.js
 @dir(orca,orca,0750) %%ORCA_HOME%%

@@ -4,12 +4,16 @@
 # of node-pty, @parcel/watcher and node-addon-api that release locks, which
 # are the sources the port builds the native addons from.
 #
+# Also checks orca-terminal-host's source files and crates against the
+# release, and says what to update when they moved.
+#
 # Usage: find-new-version <path to the port's Makefile>
-# (run through `make find-new-version`)
+# (run through `make find-new-version`, which passes ORCA_TERMINAL_HOST_SRCS)
 
 set -e
 
 makefile=${1:?usage: find-new-version Makefile}
+: "${ORCA_TERMINAL_HOST_SRCS:?run this through make find-new-version}"
 repo=stablyai/orca
 
 fail() {
@@ -71,6 +75,32 @@ patch_hash=$(awk '
 		exit
 	}' "$lock")
 
+# orca-terminal-host: the files of native/orca-terminal-host the port
+# fetches (ORCA_TERMINAL_HOST_SRCS: the manifest, the lockfile, a build
+# script if there is one, and everything under src/), and the crates its
+# Cargo.lock locks (Makefile.crates). Both are compared with the tag, and the
+# differences reported at the end.
+listing() {
+	fetch -qo - "https://api.github.com/repos/$repo/contents/native/orca-terminal-host$1?ref=v$new" |
+	    grep -o '"path": *"native/orca-terminal-host/[^"]*"' |
+	    sed 's|.*"native/orca-terminal-host/\([^"]*\)"$|\1|'
+}
+srcs_tag=$( { listing ""; listing /src; } |
+    grep -E '^(Cargo\.(toml|lock)|build\.rs|src/.+)$' | sort)
+[ -n "$srcs_tag" ] || fail "could not list native/orca-terminal-host at v$new"
+srcs_port=$(printf '%s\n' $ORCA_TERMINAL_HOST_SRCS | sort)
+
+crates_tag=$(fetch -qo - "https://raw.githubusercontent.com/$repo/v$new/native/orca-terminal-host/Cargo.lock" |
+    awk '
+	/^\[\[package\]\]/ { name = ""; version = "" }
+	/^name = / { name = $3; gsub(/"/, "", name) }
+	/^version = / { version = $3; gsub(/"/, "", version) }
+	/^source = "registry\+/ { print name "-" version }' | sort)
+[ -n "$crates_tag" ] ||
+    fail "could not read native/orca-terminal-host/Cargo.lock at v$new"
+crates_port=$(sed -e 's/^CARGO_CRATES=//' -e 's/\\$//' "${makefile%/*}/Makefile.crates" |
+    tr -s ' \t' '\n\n' | grep . | sort)
+
 tab=$(printf '\t')
 sed -i '' \
     -e "s/^DISTVERSION=.*/DISTVERSION=${tab}$new/" \
@@ -91,4 +121,14 @@ if [ -n "$patch_hash" ]; then
 else
 	echo "   The lockfile has no node-pty patch: drop PATCHFILES and re-check the"
 	echo "   node-pty JavaScript in the .deb against the npm release."
+fi
+if [ "$srcs_tag" != "$srcs_port" ]; then
+	echo "   orca-terminal-host's sources changed. At v$new they are"
+	echo "$srcs_tag" | sed 's/^/     /'
+	echo "   Make ORCA_TERMINAL_HOST_SRCS list these."
+fi
+if [ "$crates_tag" != "$crates_port" ]; then
+	echo "   orca-terminal-host's Cargo.lock at v$new locks other crates than"
+	echo "   Makefile.crates: after makesum, run make extract and"
+	echo "   make cargo-crates > Makefile.crates, then makesum again."
 fi

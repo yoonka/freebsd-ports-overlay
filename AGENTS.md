@@ -47,8 +47,8 @@ committing.
 | net/livekit-server | github.com/livekit/livekit | Go modules, CGO off |
 | multimedia/livekit-ingress | github.com/livekit/ingress | Go modules + CGO GStreamer |
 | multimedia/livekit-egress | github.com/livekit/egress | Go modules + CGO GStreamer, optional Chromium |
-| devel/orca-ide | github.com/stablyai/orca releases | server JS and browser client from the Linux .deb on www/node24; node-pty and @parcel/watcher built here |
-| devel/orca-server | github.com/stablyai/orca releases | server JS from the server-only Linux tarball on www/node24; node-pty and @parcel/watcher built here |
+| devel/orca-ide | github.com/stablyai/orca releases | server JS and browser client from the Linux .deb on www/node24; node-pty, @parcel/watcher, the C helpers and orca-terminal-host (cargo) built here |
+| devel/orca-server | github.com/stablyai/orca releases | server JS from the server-only Linux tarball on www/node24; node-pty, @parcel/watcher, the C helpers and orca-terminal-host (cargo) built here |
 | sysutils/knotify | github.com/yoonka/beamports releases, `knotify/` | cargo |
 | databases/duckport | github.com/yoonka/beamports releases, `duckport/` | cargo; DuckDB from the duckdb crate's bundled source |
 | databases/oxiport | github.com/yoonka/beamports releases, `oxiport/` | cargo with libclang; a patch to the vendored oxigraph crate |
@@ -281,36 +281,49 @@ server and conflict with each other:
 
 `notes/devel-orca-ide.txt` has the details, and
 `notes/devel-orca-server.txt` what differs. `files/orca-ide.in`,
-`files/freebsd-compat.cjs`, `files/check-ps-calls.cjs`,
-`files/extra-patch-native_journal-file-lock_main.c` and
-`files/extra-patch-native_provider-exec_provider-exec.c` are identical in
+`files/freebsd-compat.cjs`, `files/check-ps-calls.cjs`, the four
+`files/extra-patch-native_*` and `Makefile.crates` are identical in
 both, and `orca_server.in` is `orca_ide.in` with the names changed: update
 both ports to the same release together and keep these files in step.
 
 Since 1.4.259 the server also ships two Linux helpers, orca-provider-exec
 and journal-file-lock. The ports build both from upstream's C sources in
 `native/`, fetched from the release tag; each needs one of the patches
-above to build on FreeBSD (provider-exec since 1.4.280).
+above to build on FreeBSD (provider-exec since 1.4.280). Since 1.4.309 it
+also ships orca-terminal-host, a PTY host in Rust that keeps terminals
+alive across restarts of orcad; orcad uses it when it finds it and falls
+back to node-pty otherwise. The ports build it with cargo from
+`native/orca-terminal-host` at the tag (`ORCA_TERMINAL_HOST_SRCS` lists
+its files, `Makefile.crates` its crates), with two patches that add what
+upstream implements only for Linux and macOS: process inspection through
+the kern.proc sysctl, and the child's errno. Without them it still runs
+terminals, but reports no tty, foreground process or child processes.
+Keep `WITHOUT_LTO`: the framework's LTO would make panics abort, and the
+host relies on catching them.
 
 For each port:
 
 1. Run `make find-new-version`. It sets DISTVERSION and the node-pty,
    @parcel/watcher and node-addon-api versions from the release's
    pnpm-lock.yaml, and prints the expected hash of upstream's node-pty
-   patch (orca-server: also of the server tarball).
-2. Run makesum, then check the printed hashes against distinfo.
+   patch (orca-server: also of the server tarball). It also says when
+   orca-terminal-host's files at the tag or its crates differ from
+   `ORCA_TERMINAL_HOST_SRCS` or `Makefile.crates`.
+2. Run makesum, then check the printed hashes against distinfo. If the
+   crates changed, run `make extract` and
+   `make cargo-crates > Makefile.crates`, then makesum again.
 3. Run testport. It stops loudly when something moved:
    - post-extract: the layout of the .deb or the tarball, the version,
      the node-pty version, or the list of Linux binaries it replaces;
    - the node-pty patch or the addon build;
-   - the helpers' patches or builds;
+   - the patches or builds of the helpers and orca-terminal-host;
    - `check-ps-calls.cjs`: a ps(1) call that `freebsd-compat.cjs` does
      not rewrite (FreeBSD's ps reads `-o a=,b=` as one column);
    - check-plist.
 4. Smoke test in a throwaway jail: the log shows "PTY self-test passed",
-   `service orca_ide pair` prints both links (`service orca_server pair`
-   the pairing link), and closing a terminal leaves no background jobs
-   behind.
+   the terminals' shells run under orca-terminal-host, `service orca_ide
+   pair` prints both links (`service orca_server pair` the pairing
+   link), and closing a terminal leaves no background jobs behind.
 
 Both use the orca user, UID/GID 593, home /var/db/orca.
 

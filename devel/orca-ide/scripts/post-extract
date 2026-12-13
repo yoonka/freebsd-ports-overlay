@@ -1,7 +1,8 @@
 #!/bin/sh
 #
 # Assemble the server from upstream's Linux .deb, and lay out the sources of
-# the two native addons and the two helper programs the port builds.
+# the two native addons, the two helper programs and orca-terminal-host,
+# which the port builds.
 #
 # What is taken from the .deb is upstream's own server package, the "orcad
 # template" that the desktop app deploys to Linux, macOS and Windows hosts
@@ -9,16 +10,18 @@
 # build). Both are plain JavaScript, HTML and assets. The template's
 # per-platform parts live under targets/<platform>/: the node-pty and
 # @parcel/watcher addons, the helpers orca-provider-exec and
-# journal-file-lock, ripgrep, and two marker files that name the Node binary
-# upstream pins. None of them is used. The addons and helpers are built in
-# this port, rg comes from textproc/ripgrep, and without the markers orcad
-# runs on www/node24 instead of a pinned Node. Since 1.4.292 (template schema
-# 5) the .deb ships some of the template's common files only once, where the
-# desktop app has them too: node-pty's JavaScript and emojibase-data under
-# resources/node_modules, and the mobile web bundle under the renderer's
-# resources/app.asar.unpacked/out. The manifest's packagedCommonPaths maps
-# each of them to its place under resources/, and they are put back into the
-# server from there, as the desktop app does when it deploys the template.
+# journal-file-lock, ripgrep, two marker files that name the Node binary
+# upstream pins, and since 1.4.309 orca-terminal-host, a PTY host written in
+# Rust. None of them is used. The addons and helpers, orca-terminal-host
+# included, are built in this port, rg comes from textproc/ripgrep, and
+# without the markers orcad runs on www/node24 instead of a pinned Node.
+# Since 1.4.292 (template schema 5) the .deb ships some of the template's
+# common files only once, where the desktop app has them too: node-pty's
+# JavaScript and emojibase-data under resources/node_modules, and the mobile
+# web bundle under the renderer's resources/app.asar.unpacked/out. The
+# manifest's packagedCommonPaths maps each of them to its place under
+# resources/, and they are put back into the server from there, as the
+# desktop app does when it deploys the template.
 #
 # Every assumption about the layout is checked, and a mismatch is fatal, so
 # that a release which changes it stops the build instead of producing a
@@ -31,6 +34,7 @@ set -e
 : "${WRKDIR:?}" "${WRKSRC:?}" "${APPSRC:?}" "${DISTFILES_DIR:?}"
 : "${DISTVERSION:?}" "${NODE_PTY_VERSION:?}" "${PARCEL_WATCHER_VERSION:?}"
 : "${NODE_ADDON_API_VERSION:?}" "${WATCHER_WRKSRC:?}" "${NATIVE_WRKSRC:?}"
+: "${ORCA_TERMINAL_HOST_SRCS:?}"
 
 fail() {
 	echo "post-extract: $*" >&2
@@ -97,14 +101,16 @@ tar -xf "$debdir/$payload" -C "$debdir" -T "$debdir/packaged-members"
 rm -f "$debdir/$payload"
 
 # The only per-platform files the port knows how to replace: the markers,
-# the two addons, and the two helper programs (orca-provider-exec and
-# journal-file-lock) that the port builds from upstream's C sources. A new
-# one is most likely a new native addon or helper, which would need a
-# FreeBSD build too. (The Linux targets' rg is not in the template; the
-# desktop app supplies its own copy when it deploys one.)
+# the two addons, the two helper programs (orca-provider-exec and
+# journal-file-lock) that the port builds from upstream's C sources, and
+# orca-terminal-host, built from its Rust sources. A new one is most likely
+# a new native addon or helper, which would need a FreeBSD build too. (The
+# Linux targets' rg is not in the template; the desktop app supplies its own
+# copy when it deploys one.)
 expected='./.runtime-node
 ./.server-target
 ./bin/orca-provider-exec
+./bin/orca-terminal-host
 ./node_modules/@parcel/watcher/watcher.node
 ./node_modules/node-pty/build/Release/journal-file-lock
 ./node_modules/node-pty/build/Release/pty.node'
@@ -177,6 +183,15 @@ rm -rf "$WRKSRC/prebuilds"
 for f in journal-file-lock/main.c provider-exec/provider-exec.c; do
 	mkdir -p "$NATIVE_WRKSRC/${f%/*}"
 	cp "$DISTFILES_DIR/native/$f" "$NATIVE_WRKSRC/$f"
+done
+
+# orca-terminal-host's sources, from the same place
+# (native/orca-terminal-host/ upstream): the files ORCA_TERMINAL_HOST_SRCS
+# lists, which find-new-version checks against the tag.
+for f in $ORCA_TERMINAL_HOST_SRCS; do
+	mkdir -p "$NATIVE_WRKSRC/orca-terminal-host/$(dirname "$f")"
+	cp "$DISTFILES_DIR/native/orca-terminal-host/$f" \
+	    "$NATIVE_WRKSRC/orca-terminal-host/$f"
 done
 
 cp "$DISTFILES_DIR/LICENSE" "$WRKDIR/LICENSE"

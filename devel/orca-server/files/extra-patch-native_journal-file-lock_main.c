@@ -5,7 +5,7 @@ in f_fstypename, as macOS does. Applied in post-patch, from ${WRKDIR}.
 
 --- native/journal-file-lock/main.c.orig
 +++ native/journal-file-lock/main.c
-@@ -123,7 +123,7 @@
+@@ -158,7 +158,7 @@
  #include <string.h>
  #include <sys/stat.h>
  #include <unistd.h>
@@ -14,7 +14,7 @@ in f_fstypename, as macOS does. Applied in post-patch, from ${WRKDIR}.
  #include <sys/mount.h>
  #else
  #include <sys/vfs.h>
-@@ -186,6 +186,8 @@
+@@ -243,6 +243,8 @@
    {
  #ifdef __APPLE__
      local = strcmp(volume.f_fstypename, "apfs") == 0 || strcmp(volume.f_fstypename, "hfs") == 0;

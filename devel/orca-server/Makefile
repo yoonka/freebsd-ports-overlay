@@ -1,5 +1,5 @@
 PORTNAME=	orca-server
-DISTVERSION=	1.4.292
+DISTVERSION=	1.4.309
 CATEGORIES=	devel
 MASTER_SITES=	https://github.com/stablyai/orca/releases/download/v${DISTVERSION}/:server \
 		https://registry.npmjs.org/node-pty/-/:pty \
@@ -11,9 +11,10 @@ DISTFILES=	${SERVER_TARBALL}:server \
 		watcher-${PARCEL_WATCHER_VERSION}.tgz:watcher \
 		node-addon-api-${NODE_ADDON_API_VERSION}.tgz:napi \
 		native/journal-file-lock/main.c:raw \
-		native/provider-exec/provider-exec.c:raw
-# The two C programs are helpers the server runs, built here in place of
-# the Linux binaries in the tarball.
+		native/provider-exec/provider-exec.c:raw \
+		${ORCA_TERMINAL_HOST_SRCS:S,^,native/orca-terminal-host/,:S,$,:raw,}
+# The two C programs and orca-terminal-host, in Rust, are helpers the
+# server runs, built here in place of the Linux binaries in the tarball.
 # Upstream builds node-pty with a patch of its own; the server's node-pty
 # JavaScript in the tarball is already patched, so the addon has to be too.
 PATCH_SITES=	https://raw.githubusercontent.com/stablyai/orca/v${DISTVERSION}/config/patches/
@@ -21,7 +22,9 @@ PATCHFILES=	node-pty@${NODE_PTY_VERSION}.patch:-p1
 # The server tarball and the node-pty patch keep their names from one
 # release to the next, so each release gets its own directory.
 DIST_SUBDIR=	${PORTNAME}/${DISTVERSION}
-EXTRACT_ONLY=	node-pty-${NODE_PTY_VERSION}.tgz
+# post-extract lays out the rest; the crates are unpacked for cargo.
+EXTRACT_ONLY=	node-pty-${NODE_PTY_VERSION}.tgz \
+		${DISTFILES:M*_cargo_*:C/:.*$//}
 
 MAINTAINER=	ports@FreeBSD.org
 COMMENT=	Orca agent IDE server (orca serve) for remote desktop clients
@@ -35,7 +38,7 @@ RUN_DEPENDS=	git:devel/git \
 		lsof:sysutils/lsof \
 		rg:textproc/ripgrep
 
-USES=		gmake nodejs:24,build,run python:build
+USES=		cargo gmake nodejs:24,build,run python:build
 USE_RC_SUBR=	orca_server
 
 # Both install bin/orca-ide and serve on the same port.
@@ -52,12 +55,26 @@ ONLY_FOR_ARCHS_REASON=	not tested elsewhere; aarch64 is expected to work but unt
 NODE_PTY_VERSION=	1.1.0
 PARCEL_WATCHER_VERSION=	2.5.6
 NODE_ADDON_API_VERSION=	7.1.1
+# orca-terminal-host's sources in the release tag's native/orca-terminal-host,
+# fetched one by one like the helpers'. find-new-version checks this list,
+# and the crates in Makefile.crates, against the tag.
+ORCA_TERMINAL_HOST_SRCS=	Cargo.lock Cargo.toml src/main.rs \
+				src/process_inspect.rs src/pty_session.rs \
+				src/server.rs src/unix_pty.rs src/windows_conpty.rs \
+				src/wire.rs
 
 SERVER_TARBALL=	orca-server-linux-x64.tar.gz
 WRKSRC=		${WRKDIR}/package
 WATCHER_WRKSRC=	${WRKDIR}/watcher
 # The helpers' sources, laid out by post-extract as native/<helper>/.
 NATIVE_WRKSRC=	${WRKDIR}/native
+CARGO_CARGOTOML=	${NATIVE_WRKSRC}/orca-terminal-host/Cargo.toml
+CARGO_CARGOLOCK=	${NATIVE_WRKSRC}/orca-terminal-host/Cargo.lock
+CARGO_VENDOR_DIR=	${WRKDIR}/cargo-crates
+# Build with upstream's release profile, which has LTO already. The
+# framework's LTO would also make panics abort, and orca-terminal-host
+# catches a panic while spawning a terminal so that only that terminal fails.
+WITHOUT_LTO=	yes
 # The server tree assembled by post-extract from the tarball.
 APPSRC=		${WRKDIR}/app
 APPDIR=		${PREFIX}/lib/${PORTNAME}
@@ -79,7 +96,9 @@ SCRIPTS_ENV+=	APPSRC=${APPSRC} DISTFILES_DIR=${_DISTDIR} \
 		DISTVERSION=${DISTVERSION} NODE_PTY_VERSION=${NODE_PTY_VERSION} \
 		PARCEL_WATCHER_VERSION=${PARCEL_WATCHER_VERSION} \
 		NODE_ADDON_API_VERSION=${NODE_ADDON_API_VERSION} \
-		NATIVE_WRKSRC=${NATIVE_WRKSRC} SERVER_TARBALL=${SERVER_TARBALL} \
+		NATIVE_WRKSRC=${NATIVE_WRKSRC} \
+		ORCA_TERMINAL_HOST_SRCS="${ORCA_TERMINAL_HOST_SRCS}" \
+		SERVER_TARBALL=${SERVER_TARBALL} \
 		WATCHER_WRKSRC=${WATCHER_WRKSRC}
 
 SUB_FILES=	orca-ide pkg-message
@@ -87,9 +106,12 @@ SUB_LIST=	APPDIR=${APPDIR} NODE=${LOCALBASE}/bin/node ORCA_HOME=${ORCA_HOME} \
 		RCNAME=${USE_RC_SUBR}
 PLIST_SUB=	NODE_ARCH=${NODE_ARCH} ORCA_HOME=${ORCA_HOME}
 
+.include "Makefile.crates"
+
 # Updates DISTVERSION and the native module versions to the latest release.
 find-new-version:
-	@${SH} ${SCRIPTDIR}/find-new-version ${.CURDIR}/Makefile
+	@${SETENV} ORCA_TERMINAL_HOST_SRCS="${ORCA_TERMINAL_HOST_SRCS}" \
+		${SH} ${SCRIPTDIR}/find-new-version ${.CURDIR}/Makefile
 
 # The helpers' sources are not under WRKSRC, where the framework applies
 # patches.
@@ -98,6 +120,10 @@ post-patch:
 		< ${FILESDIR}/extra-patch-native_journal-file-lock_main.c
 	cd ${WRKDIR} && ${PATCH} --forward --quiet -E -p0 \
 		< ${FILESDIR}/extra-patch-native_provider-exec_provider-exec.c
+.for f in process__inspect unix__pty
+	cd ${WRKDIR} && ${PATCH} --forward --quiet -E -p0 \
+		< ${FILESDIR}/extra-patch-native_orca-terminal-host_src_${f}.rs
+.endfor
 
 do-build:
 	for d in ${WRKSRC} ${WATCHER_WRKSRC}; do \
@@ -113,6 +139,10 @@ do-build:
 	${CC} ${CFLAGS} ${LDFLAGS} \
 		-o ${NATIVE_WRKSRC}/provider-exec/orca-provider-exec \
 		${NATIVE_WRKSRC}/provider-exec/provider-exec.c
+	# orca-terminal-host is the PTY host orcad runs terminals in. Without
+	# it orcad falls back to the node-pty addon built above.
+	${CARGO_CARGO_RUN} build --manifest-path ${CARGO_CARGOTOML} \
+		--verbose ${CARGO_BUILD_ARGS}
 	# Fail here if a release calls ps(1) in a way freebsd-compat.cjs does not
 	# rewrite.
 	${LOCALBASE}/bin/node ${FILESDIR}/check-ps-calls.cjs \
@@ -127,11 +157,14 @@ do-install:
 	${INSTALL_LIB} ${WATCHER_WRKSRC}/build/Release/watcher.node \
 		${STAGEDIR}${APPDIR}/node_modules/@parcel/watcher
 	# Where orcad looks for them: journal-file-lock beside pty.node, and
-	# orca-provider-exec in bin/ under its install directory.
+	# orca-provider-exec and orca-terminal-host in bin/ under its install
+	# directory.
 	${INSTALL_PROGRAM} ${NATIVE_WRKSRC}/journal-file-lock/journal-file-lock \
 		${STAGEDIR}${APPDIR}/node_modules/node-pty/build/Release
 	@${MKDIR} ${STAGEDIR}${APPDIR}/bin
 	${INSTALL_PROGRAM} ${NATIVE_WRKSRC}/provider-exec/orca-provider-exec \
+		${STAGEDIR}${APPDIR}/bin
+	${INSTALL_PROGRAM} ${CARGO_TARGET_DIR}/release/orca-terminal-host \
 		${STAGEDIR}${APPDIR}/bin
 	${INSTALL_DATA} ${FILESDIR}/freebsd-compat.cjs ${STAGEDIR}${APPDIR}
 	# orcad runs the rg it finds at ripgrep/<platform>-<arch>/rg in its
