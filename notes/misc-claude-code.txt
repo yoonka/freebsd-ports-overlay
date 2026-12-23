@@ -1,3 +1,6 @@
+Historical JS port, now misc/claude-code-legacy (2.1.337).
+For the native AOT port see misc/claude-code/README.md.
+
 misc/claude-code: run the extracted bundle on FreeBSD's own Bun
 ==============================================================
 

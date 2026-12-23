@@ -1,10 +1,3 @@
-Claude Code is an agentic coding tool from Anthropic that lives in your
-terminal, understands your codebase, and helps you code faster by executing
-routine tasks, explaining complex code, and handling git workflows - all
-through natural language commands.
-
-claude is closed source. This port extracts its JavaScript from the Linux
-executable Anthropic distributes and runs it natively on FreeBSD's own Bun,
-without the Linuxulator.
-
-This port replaces the NodeJS-based misc/claude-code-legacy port.
+Claude Code is Anthropic's terminal coding agent. This experimental port
+runs its x86-64 ahead-of-time compiled image on a matching native FreeBSD
+runtime. It requires a separately prepared local runtime kit.
