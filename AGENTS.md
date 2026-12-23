@@ -41,6 +41,7 @@ committing.
 |---|---|---|
 | databases/oxigraph | github.com/oxigraph/oxigraph | cargo, 3 git submodules via GH_TUPLE |
 | lang/bun | github.com/oven-sh/bun releases | official FreeBSD binaries, no build |
+| lang/bun-linux-aot | pinned Bun and WebKit sources | experimental native amd64 runtime, GitHub Release asset, see its README |
 | mail/feather | github.com/yoonka/feather | mix release; Hex deps vendored in a fetch hook |
 | misc/claude-code | npm @anthropic-ai/claude-code-linux-x64 | JS unpacked from the Linux binary, run on lang/bun; stays at 2.1.337, the last release with JS |
 | security/zitadel | github.com/zitadel/zitadel | Go + pnpm/Angular console; buf and pnpm caches in fetch hooks |
@@ -137,6 +138,15 @@ tree's `UIDs`/`GIDs`. Check all existing ones again whenever the base
 tree is updated: upstream has taken numbers we used before.
 
 ## Per-port procedures
+
+### lang/bun-linux-aot
+
+Keep the experimental runtime pinned independently of lang/bun. Its
+[README](lang/bun-linux-aot/README.md) records the source pins, build,
+archive and verification steps. A change to either runtime requires
+a fresh fact comparison and paired execution tests. Bump the archive
+revision and PORTREVISION for a changed distfile of the same version.
+Do not add the binary, SDK or build directories to this checkout.
 
 ### lang/bun
 

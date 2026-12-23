@@ -1,0 +1,5 @@
+A native FreeBSD amd64 build of Bun with a modified JavaScriptCore heap
+layout and fault-based loop polling. It is an experimental runtime for
+testing Linux x64 Bun 1.5.0 baseline AOT images with matching metadata.
+It installs alongside Bun as bun-linux-aot. It cannot run Linux ELF
+programs or current Claude Code binaries directly.

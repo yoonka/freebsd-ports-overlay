@@ -1,0 +1,13 @@
+--- a/Heap.h
++++ b/Heap.h
+@@ -1171,2 +1171,4 @@
+     bool m_overCriticalMemoryThreshold { false };
++#elif OS(FREEBSD) && CPU(X86_64) && USE(BUN_JSC_ADDITIONS)
++    uint64_t m_linuxAOTLayoutPadding { 0 };
+ #endif
+--- a/AOTCodeSites.h
++++ b/AOTCodeSites.h
+@@ -37,2 +37,2 @@
+-#if CPU(X86_64) && (OS(LINUX) || OS(DARWIN) || OS(WINDOWS))
++#if CPU(X86_64) && (OS(FREEBSD) || OS(LINUX) || OS(DARWIN) || OS(WINDOWS))
+ #define AOT_LOOP_POLLS_FAULT 1
