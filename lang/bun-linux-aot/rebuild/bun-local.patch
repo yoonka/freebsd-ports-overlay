@@ -1,0 +1,33 @@
+--- a/scripts/build/flags.ts
++++ b/scripts/build/flags.ts
+@@ -699,4 +699,5 @@
+       `-ffile-prefix-map=${c.cacheDir}=cache`,
++      ...(c.freebsd && c.localDeps.WebKit ? [`-ffile-prefix-map=${c.localDeps.WebKit}=vendor/WebKit`] : []),
+     ],
+-    when: c => c.unix && c.ci,
++    when: c => c.unix && (c.ci || c.freebsd),
+     desc: "Remap source paths in debug info (reproducible builds)",
+@@ -1674,3 +1675,3 @@
+   {
+-    flag: ["-fno-pic", "-Wl,-no-pie"],
++    flag: ["-fno-pic", "-Wl,-no-pie", "-lgcc_eh"],
+     when: c => c.freebsd,
+@@ -1717,3 +1718,3 @@
+ export function linuxIcuRoot(c: Config): string | undefined {
+-  return c.linux && c.abi !== "android" ? process.env.BUN_ICU_ROOT || undefined : undefined;
++  return (c.linux || c.freebsd) && c.abi !== "android" ? process.env.BUN_ICU_ROOT || undefined : undefined;
+ }
+--- a/scripts/build/tools.ts
++++ b/scripts/build/tools.ts
+@@ -611,3 +611,3 @@
+     ld = findLlvmTool("lld-link", paths, os, { checkVersion: false, required: true })?.path ?? "";
+-  } else if (os === "linux") {
++  } else if (os === "linux" || os === "freebsd") {
+     ld = findLlvmTool("ld.lld", paths, os, { checkVersion: true, required: true })?.path ?? "";
+--- a/scripts/build/rust.ts
++++ b/scripts/build/rust.ts
+@@ -504,3 +504,3 @@
+   // Gated on `cfg.ci` to match the flags.ts entry.
+-  if (cfg.ci) {
++  if (cfg.ci || cfg.freebsd) {
+     rustflags.push(`--remap-path-prefix=${cfg.cwd}=.`);

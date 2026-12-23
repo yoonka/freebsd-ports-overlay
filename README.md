@@ -47,6 +47,7 @@ authoritative.
 | `devel/orca-ide` | 1.4.292 | Orca's agent IDE server, with the browser client | [stablyai/orca](https://github.com/stablyai/orca) |
 | `devel/orca-server` | 1.4.292 | Orca's agent IDE server, upstream's server-only release | [stablyai/orca](https://github.com/stablyai/orca) |
 | `lang/bun` | 1.4.5 | Bun JavaScript runtime, the official FreeBSD release binaries | [oven-sh/bun](https://github.com/oven-sh/bun) |
+| [`lang/bun-linux-aot`](lang/bun-linux-aot/) | 1.5.0 | Experimental native FreeBSD amd64 Bun for Linux x64 AOT format 8, GitHub Release | [Build and tests](lang/bun-linux-aot/README.md) |
 | `mail/feather` | 1.2.2 | Feather Mail, an SMTP server built on Elixir | [yoonka/feather](https://github.com/yoonka/feather) |
 | `misc/claude-code` | 2.1.337 | Claude Code, Anthropic's coding agent, running on `lang/bun` | npm [`@anthropic-ai/claude-code-linux-x64`](https://www.npmjs.com/package/@anthropic-ai/claude-code-linux-x64); [anthropics/claude-code](https://github.com/anthropics/claude-code) |
 | `multimedia/jellyfin` | 12.4 | Temporary copy of FreeBSD's port with one fix | [jellyfin/jellyfin](https://github.com/jellyfin/jellyfin), [jellyfin/jellyfin-web](https://github.com/jellyfin/jellyfin-web) |
@@ -140,6 +141,17 @@ without the Linuxulator.
 every release (for amd64 the baseline build, which runs on any x86-64
 CPU, and for aarch64), instead of building Bun from source as FreeBSD's
 port does. It conflicts with `lang/bun-linux`.
+
+### lang/bun-linux-aot
+
+The [experimental runtime](lang/bun-linux-aot/README.md) installs as
+`bun-linux-aot` alongside `bun`. Its JavaScriptCore layout matches the
+Linux x64 baseline build of Bun 1.5.0. Two Linux-built programs ran
+with their original machine instructions after adapting the runtime
+metadata. This is a CLI experiment. It does not run Claude Code 2.1.339
+or 2.1.356, which use earlier AOT formats. The existing Claude port
+continues to use `lang/bun`. The new port fetches a pinned
+FreeBSD binary from this overlay’s GitHub Releases.
 
 ### Orca: devel/orca-ide and devel/orca-server
 
