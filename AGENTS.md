@@ -43,7 +43,8 @@ committing.
 | lang/bun | github.com/oven-sh/bun releases | official FreeBSD binaries, no build |
 | lang/bun-linux-aot | pinned Bun and WebKit sources | experimental native amd64 runtime, GitHub Release asset, see its README |
 | mail/feather | github.com/yoonka/feather | mix release; Hex deps vendored in a fetch hook |
-| misc/claude-code | npm @anthropic-ai/claude-code-linux-x64 | JS unpacked from the Linux binary, run on lang/bun; stays at 2.1.337, the last release with JS |
+| misc/claude-code | npm Linux x64 and a local format-6 runtime kit | Native amd64 AOT, follow misc/claude-code/README.md |
+| misc/claude-code-legacy | npm @anthropic-ai/claude-code-linux-x64 | JS unpacked from the Linux binary, run on lang/bun; stays at 2.1.337, the last release with JS |
 | security/zitadel | github.com/zitadel/zitadel | Go + pnpm/Angular console; buf and pnpm caches in fetch hooks |
 | net/livekit-server | github.com/livekit/livekit | Go modules, CGO off |
 | multimedia/livekit-ingress | github.com/livekit/ingress | Go modules + CGO GStreamer |
@@ -64,8 +65,7 @@ libwebrtc, which has no FreeBSD build).
 Find the latest release of a GitHub project with
 `fetch -qo - https://api.github.com/repos/OWNER/REPO/releases?per_page=5 | jq -r '.[].tag_name'`.
 Use releases, not raw tags, because repos carry stray tags (feather has
-a `v1.82` that is not a release). For claude-code use
-`make -C misc/claude-code find-new-version` or
+a `v1.82` that is not a release). For claude-code check
 `https://downloads.claude.ai/claude-code-releases/latest`.
 
 ## Building and testing
@@ -159,10 +159,16 @@ Do not add the binary, SDK or build directories to this checkout.
    both.
 4. Run `readelf -n` / `-V` on the binary. Note the ABI tag and the
    highest `FBSD_1.x` symbol version in `notes/lang-bun.txt`.
-5. testport lang/bun first, then misc/claude-code, which builds and
+5. testport lang/bun first, then misc/claude-code-legacy, which builds and
    runs against it.
 
 ### misc/claude-code
+
+Read misc/claude-code/README.md. Run the inspection on unreviewed releases
+before changing distinfo or the graph allowlist. Keep the local runtime kit,
+translated graphs and test homes out of Git. Test the staged CLI on amd64.
+
+### misc/claude-code-legacy
 
 From 2.1.339 on, releases carry no JavaScript: Anthropic compiles the
 application ahead of time to machine code, so there is nothing for this

@@ -1,3 +1,6 @@
+Historical JS port, now misc/claude-code-legacy (2.1.337).
+For the native AOT port see misc/claude-code/README.md.
+
 Keeping misc/claude-code and lang/bun up to date
 ===============================================
 

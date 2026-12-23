@@ -49,7 +49,8 @@ authoritative.
 | `lang/bun` | 1.4.5 | Bun JavaScript runtime, the official FreeBSD release binaries | [oven-sh/bun](https://github.com/oven-sh/bun) |
 | [`lang/bun-linux-aot`](lang/bun-linux-aot/) | 1.5.0 | Experimental native FreeBSD amd64 Bun for Linux x64 AOT format 8, GitHub Release | [Build and tests](lang/bun-linux-aot/README.md) |
 | `mail/feather` | 1.2.2 | Feather Mail, an SMTP server built on Elixir | [yoonka/feather](https://github.com/yoonka/feather) |
-| `misc/claude-code` | 2.1.337 | Claude Code, Anthropic's coding agent, running on `lang/bun` | npm [`@anthropic-ai/claude-code-linux-x64`](https://www.npmjs.com/package/@anthropic-ai/claude-code-linux-x64); [anthropics/claude-code](https://github.com/anthropics/claude-code) |
+| [`misc/claude-code`](misc/claude-code/README.md) | 2.1.357 | Experimental native amd64 AOT CLI, requires a local runtime kit | Anthropic Linux x64 npm package |
+| `misc/claude-code-legacy` | 2.1.337 | Claude Code, Anthropic's coding agent, running on `lang/bun` | npm [`@anthropic-ai/claude-code-linux-x64`](https://www.npmjs.com/package/@anthropic-ai/claude-code-linux-x64); [anthropics/claude-code](https://github.com/anthropics/claude-code) |
 | `multimedia/jellyfin` | 12.4 | Temporary copy of FreeBSD's port with one fix | [jellyfin/jellyfin](https://github.com/jellyfin/jellyfin), [jellyfin/jellyfin-web](https://github.com/jellyfin/jellyfin-web) |
 | `multimedia/livekit-egress` | 1.15.0 | Records and streams LiveKit rooms, participants and tracks | [livekit/egress](https://github.com/livekit/egress) |
 | `multimedia/livekit-ingress` | 1.6.0 | Brings RTMP, WHIP, SRT and URL streams into LiveKit rooms | [livekit/ingress](https://github.com/livekit/ingress) |
@@ -103,7 +104,13 @@ submodules, for amd64 and aarch64. The rc script `oxigraph` runs
 converted the signed `rlim_t` with `u64::from`, which upstream has fixed
 since (oxigraph/oxigraph#2031). oxiport carries the same patch.
 
-### misc/claude-code and lang/bun
+### misc/claude-code
+
+The [AOT port](misc/claude-code/README.md) runs compiled CLI code with
+a private FreeBSD format-6 runtime. The two Claude packages conflict
+because both install `bin/claude`. Only the legacy package uses lang/bun.
+
+### misc/claude-code-legacy and lang/bun
 
 Claude Code is closed source. Anthropic distributes it as one executable
 per platform, built with Bun, and none for FreeBSD. This port takes the
